@@ -590,3 +590,160 @@
 +    out=f.with_suffix("")
 +    subprocess.run(["g++","-std=c++17","-O2","-pthread","-I",str(base/"main"),str(f),"-o",str(out)],check=True)
 +    subprocess.run([str(out)],check=True)
+--- a/main/ota_voice.hpp
++++ b/main/ota_voice.hpp
+@@ -8,7 +8,13 @@
+     {"check for updates", Intent::Check}, {"check for update", Intent::Check},
+     {"check for a software update", Intent::Check}, {"check for software updates", Intent::Check},
+     {"check for an update", Intent::Check}, {"is an update available", Intent::Check},
++    {"check for up dates", Intent::Check}, {"check for an up date", Intent::Check},
++    {"check for up date", Intent::Check},
+     {"install update", Intent::Install}, {"install the update", Intent::Install},
++    {"install up date", Intent::Install}, {"install the up date", Intent::Install},
++    {"up date milo", Intent::Install}, {"install the software up date", Intent::Install},
++    {"update my lo", Intent::Install}, {"up date my lo", Intent::Install},
++    {"install software update", Intent::Install}, {"install software up date", Intent::Install},
+     {"update milo", Intent::Install}, {"install the software update", Intent::Install},
+     {"what version are you", Intent::Version}, {"what version are you running", Intent::Version},
+     {"what firmware version are you running", Intent::Version}, {"what version is milo on", Intent::Version},
+@@ -16,6 +22,8 @@
+     {"how do i update milo", Intent::Help}, {"how do wifi updates work", Intent::Help},
+     {"how do wi fi updates work", Intent::Help}, {"what does the purple update light mean", Intent::Help},
+     {"how do i check for updates", Intent::Help}, {"how do i install an update", Intent::Help},
++    {"how do i install an up date", Intent::Help}, {"how do i install up date", Intent::Help},
++    {"how do i install the up date", Intent::Help},
+     {"how do i install the update", Intent::Help}, {"how do i install updates", Intent::Help},
+ };
+ 
+@@ -28,9 +36,10 @@
+ 
+ constexpr bool guideTopic(std::string_view text) {
+     const auto intent = match(text);
+-    if (intent == Intent::Help || intent == Intent::Version) return true;
++    if (intent != Intent::None) return true;
+     for (auto topic : {"wifi update", "wi fi update", "software update", "firmware update",
+                        "update releases", "check for updates", "install update", "install the update",
++                       "install up date", "install the up date", "up date milo", "update my lo", "up date my lo", "check for up date",
+                        "purple update light", "purple heartbeat", "firmware version"}) {
+         if (text.find(topic) != std::string_view::npos) return true;
+     }
+@@ -38,7 +47,7 @@
+ }
+ inline constexpr auto help =
+     "A purple heartbeat means I verified a newer compatible update. Say check for updates, "
+-    "then install update. Press Action after I ask to download, and again after I verify it. "
++    "then install the software update. Press Action after I ask to download, and again after I verify it. "
+     "You can ask what version are you running. If I can't reach releases, check Wi-Fi, "
+     "the synced clock and ota repo dot T X T in the Milo folder.";
+ }
+--- a/main/online_update.cpp
++++ b/main/online_update.cpp
+@@ -256,7 +256,7 @@
+                 const auto result=check();
+                 nextCheck=now()+(result==Check::Unreachable ? 30*60*1000 : 6*60*60*1000);
+                 if(asked){
+-                    if(result==Check::Available)notify("A verified update is ready. Say install update to begin.");
++                    if(result==Check::Available)notify("A verified update is ready. Say install the software update to begin.");
+                     else if(result==Check::Current)notify("I already have the latest compatible update.");
+                     else if(result==Check::Rejected)notify("I reached the releases, but couldn't verify a compatible update.");
+                     else notify("I couldn't reach the update releases. Check the Milo OTA lines in the serial monitor.");
+@@ -283,7 +283,8 @@
+     if(!check && !install)return {};
+     if(!workerReady || !bootValidated())return "Wi-Fi updates aren't ready.";
+     if(releaseBase.empty())return "A device-readable update repository isn't configured yet.";
+-    if(!wifi || !validTime)return "I need working Wi-Fi and a synced clock to reach the update releases.";
++    if(!wifi)return "I heard the update request, but my Wi-Fi is disconnected.";
++    if(!validTime)return "I heard the update request, but my clock has not synced. Ask Wi-Fi status, then try again once my clock is set.";
+     if(phase.load()!=Phase::Idle)return "An update step is already waiting or running.";
+     if(check || !available || ms()-checkedMs>maxAgeMs){
+         requestedCheck=true;
+--- a/tests/ota_voice.cpp
++++ b/tests/ota_voice.cpp
+@@ -11,8 +11,20 @@
+     for (auto text : {"don't install the update","do not update milo","would install update work",
+                       "how do i install an update", "ask milo guide about install update",
+                       "tell me about install update","instal update","install updates",
+-                      "install update tomorrow","if you can install update","never mind install update"})
++                      "install update tomorrow","if you can install update","never mind install update",
++                      "do not install up date","if you can install the up date",
++                      "install up date tomorrow","set the date","set clock to december sixteen"})
+         assert(match(text)!=Intent::Install);
++    assert(match("install up date")==Intent::Install);
++    assert(match("update milo")==Intent::Install);
++    assert(match("update my lo")==Intent::Install);
++    assert(match("up date my lo")==Intent::Install);
++    assert(match("update my location")==Intent::None);
++    assert(match("do not update my lo")==Intent::None);
++    assert(guideTopic("ask milo guide about update my lo"));
++    assert(match("check for up dates")==Intent::Check);
++    assert(match("how do i install an up date")==Intent::Help);
++    assert(guideTopic("ask milo guide about install up date"));
+     assert(guideTopic("ask milo guide about the purple heartbeat"));
+     assert(guideTopic("how do i install an update"));
+     assert(!guideTopic("ask milo guide about how music works"));
+--- /dev/null
++++ b/tests/ota_voice_route_test.py
+@@ -0,0 +1,63 @@
++"""Run the real updater's voice entry point and confirmation transitions on the host."""
++from pathlib import Path
++import subprocess
++from tempfile import TemporaryDirectory
++
++main = Path(__file__).resolve().parents[1] / "main"
++src = (main / "online_update.cpp").read_text()
++entry = src[src.index("bool action(){"):src.rfind("}")]
++with TemporaryDirectory() as tmp:
++    path = Path(tmp)
++    test = path / "test.cpp"
++    test.write_text(r'''
++#include "ota_voice.hpp"
++#include <atomic>
++#include <cassert>
++#include <string>
++enum class Phase {Idle, Armed, Fetch, Staged, Commit};
++std::atomic<Phase> phase{Phase::Idle};
++unsigned untilMs=0, checkedMs=995, maxAgeMs=100, version=13112;
++bool workerReady=true, wifi=true, validTime=true, available=true,
++  requestedCheck=false, musicActive=false, musicHeld=false, playing=false, alarmDue=false, hot=false;
++std::string releaseBase="https://example.invalid";
++bool bootValidated(){return true;}
++unsigned ms(){return 1000;}
++bool until(unsigned t){return t>ms();}
++bool notInterrupting(){return true;}
++unsigned now(){return ms();}
++int stateMu;
++struct Lock { explicit Lock(int&) {} };
++struct { int progress(unsigned){return -1;} } state;
++namespace ota_voice=milo::ota_voice;
++''' + entry + r'''
++int main() {
++  assert(command("install up date").find("Press Action")==0);
++  assert(phase==Phase::Armed && !requestedCheck);
++  assert(action() && phase==Phase::Fetch && !action());
++  phase=Phase::Staged;
++  assert(action() && phase==Phase::Commit);
++  phase=Phase::Idle;
++  assert(command("don't install up date").empty() && !action());
++  assert(command("install up date tomorrow").empty() && !action());
++  assert(command("set clock to december sixteen").empty() && !action());
++  assert(command("how do i install up date")==ota_voice::help && !action());
++  wifi=false; validTime=false;
++  assert(command("install up date").find("disconnected")!=std::string::npos && !action());
++  wifi=true;
++  assert(command("install up date").find("clock has not synced")!=std::string::npos && !action());
++  validTime=true;
++  assert(command("check for up dates").find("check")!=std::string::npos && requestedCheck && !action());
++  requestedCheck=false;
++  assert(command("update my location").empty() && !action());
++  assert(command("please do not update my lo").empty() && !action());
++  assert(command("update my lo").find("Press Action")==0 && phase==Phase::Armed);
++  phase=Phase::Idle;
++  assert(command("up date my lo").find("Press Action")==0 && phase==Phase::Armed);
++  phase=Phase::Idle;
++  assert(command("install the software update").find("Press Action")==0 && phase==Phase::Armed);
++}
++''')
++    binary = path / "test"
++    subprocess.run(["g++","-std=c++17","-Wall","-Wextra","-I",str(main),str(test),"-o",str(binary)],check=True)
++    subprocess.run([str(binary)],check=True)
++print("OTA spoken command, clock/network distinction and confirmation tests passed.")

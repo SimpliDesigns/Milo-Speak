@@ -46,12 +46,24 @@ def valid_path(name):
             and not name.startswith('/') and
             all(x not in ('','.','..') for x in name.split('/')))
 
-def read_digest(f):
+# Mbed TLS key parsers can link empty, NUL-terminated format markers into the
+# exact flash image. A marker followed by a newline and PEM data is not exempt.
+PARSER_CONSTANT = re.compile(
+    br"-----BEGIN (?:(?:RSA|EC|ENCRYPTED) )?PRIVATE KEY-----"
+    br"\x00{1,3}-----END (?:(?:(?:RSA|EC|ENCRYPTED) )?PRIVATE|RSA PUBLIC) KEY-----"
+)
+
+def read_digest(f, *, app_image=False):
     h=hashlib.sha256(); seen=0; overlap=b''
     while block := f.read(1<<20):
         seen+=len(block)
         must(seen<=MAX, "file exceeds gate size limit")
-        must(not SECRET.search(overlap+block), "possible secret material in package")
+        scan = overlap + block
+        for hit in SECRET.finditer(scan):
+            # Ignore neither token strings nor textual PEM, even in an app image.
+            if app_image and PARSER_CONSTANT.match(scan, hit.start()):
+                continue
+            raise ValueError("possible secret material in package")
         overlap=block[-200:]
         h.update(block)
     return h.hexdigest()
@@ -69,7 +81,7 @@ def inventory(root):
         must(key.casefold() not in folded, f"duplicate release path: {key}")
         folded.add(key.casefold())
         must(len(actual)<MAX_FILES,"release contains too many entries")
-        actual[key]=read_digest(stream)
+        actual[key]=read_digest(stream, app_image=(key=="milo-update.bin"))
     must(root.is_dir() and not root.is_symlink(),"artifact directory must not be a symlink")
     for p in sorted(root.rglob('*')):
         must(not p.is_symlink(),f"symlink in artifact tree: {p.name}")

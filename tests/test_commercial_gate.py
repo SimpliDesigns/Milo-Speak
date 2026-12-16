@@ -88,5 +88,21 @@ class CommercialRelease(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"app/index mismatch"):
             self.run_gate()
 
+class SecretParserConstantTests(unittest.TestCase):
+    def test_empty_tls_format_literal_is_allowed_only_in_app(self):
+        import io
+        phrase=b"-----BEGIN RSA PRIVATE KEY-----\x00-----END EC PRIVATE KEY-----"
+        G.read_digest(io.BytesIO(phrase),app_image=True)
+        with self.assertRaisesRegex(ValueError,"secret"):
+            G.read_digest(io.BytesIO(phrase))
+
+    def test_fake_pem_and_tokens_still_block_app(self):
+        import io
+        for bad in (b"-----BEGIN EC PRIVATE KEY-----\nZmFrZQ==\n-----END EC PRIVATE KEY-----",
+                    b"ghp_"+b"A"*40):
+            with self.assertRaisesRegex(ValueError,"secret"):
+                G.read_digest(io.BytesIO(bad),app_image=True)
+
+
 if __name__=="__main__":
     unittest.main()
