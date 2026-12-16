@@ -13,35 +13,6 @@
  inline constexpr Asset oido_v2 = {
      "oido_v2.tlm", 1288852,
      "8329a4c94992653f6d1592be1d7747f2d3009473767d0d25c81c17a72af91283"};
---- a/main/guide.hpp
-+++ b/main/guide.hpp
-@@ -54,7 +54,7 @@
-  case K::Weather:return "Set latitude and longitude and enable online lookup in config dot JSON. With Wi-Fi and the clock ready, ask about weather today, yesterday, or tomorrow.";
-  case K::Volume:return "Volume is "+to_string(volume.load())+" percent. Press plus or minus or say volume to fifty percent.";
-  case K::Lights:return "Brightness is "+to_string(brightness.load())+" percent. Say set brightness to ten. My limit is "+to_string(cfg.limit)+" percent. My light pin is "+to_string(cfg.rgbPin)+".";
-- case K::Voice:return string(voice?"Voice two":"Voice one")+" is selected. Say use voice one or use voice two. Speak rate is "+to_string(cfg.speechPace)+" percent. "+(steerReady()?"I use the optional Steer voice.":"My Pico voices are American and British English.");
-+ case K::Voice:return string(voice?"Voice two":"Voice one")+" is selected. Say use voice one or use voice two. Speak rate is "+to_string(cfg.speechPace)+" percent. "+(steerReady()?"I use the optional Steer voice.":"Voice one is American English Pico. Voice two is British English Pico. No new card files are needed.");
-  case K::Wake:return cfg.actionOnly?"Action only mode is enabled in config dot JSON. Tap Action and wait for green.":
-     (wakeEnabled && wake122::label() ? string("Say ")+wake122::label()+", pause for green, then ask. " : string("No wake phrase is active. Tap Action to speak. ")) + "To choose a phrase, edit milo slash wake word dot text and reboot. Music requires Action.";
-  case K::Mic:return "Hold Action alone for two seconds to mute or unmute. For a microphone test, tap Action twice, wait for Tap to record, then tap once.";
-@@ -70,7 +70,7 @@
-  case K::Help:return "I can play music and games, find live genre stations, run Studio routines, set timers and reminders, remember facts, calculate, explain topics and link to other Milos. Try help with music, list skills, or what's on my card.";
-  case K::Card:return overview();
-  case K::Config:return "In the milo folder, config dot JSON holds startup settings for Wi-Fi, location, clock, lights and listening. I save volume, voice, mute and brightness in board memory.";
-- case K::Models:return "Oido V2 A transcribes your speech. A separate micro Wake Word detector listens for one chosen phrase. Native commands act first. The original Milo command layer helps with uncertain requests. A separate local Milo model answers device guide questions. Tiny Talk is still available for stories and open conversation. "+string(steerReady()?"Steer makes my voice.":"Pico makes my voice.");
-+ case K::Models:return "Oido V2 A transcribes your speech. A separate micro Wake Word detector listens for one chosen phrase. Native commands act first. The original Milo command layer helps with uncertain requests. A separate local Milo model answers device guide questions. This build uses no Tiny Talk model. Short stories are built in. "+string(steerReady()?"Steer makes my voice.":"Pico speaks my replies offline.");
-  case K::Sounds:return "My sounds folder holds quick replies and alarm sounds. I use bell sixteen for timers and the reminder WAV for reminders. Try test timer sound or play a chime.";
-  case K::Hardware:return "I use an ESP thirty two S three. Tap Action to listen. Hold it to mute. Use plus and minus for volume. Hold both to pair. My screen shows recognition and replies.";
-  default:return "I missed part of that. Say a song title, a skill name, or help with a feature.";
-@@ -148,7 +148,7 @@
-    if(any(s,{"sd","card"}))return "Card select is ten. MOSI is eleven. Clock is twelve. MISO is thirteen.";
-    return "Volume up is pin fifteen, down is sixteen, and Action is seventeen. The screen uses one and two. Ask for microphone, amplifier or card pins.";
-  }
-- if(any(s,{"model files","models folder","model_neo_q4.bin","tok_neo.bin","model.bin","vocab.bin","tinytalk","tiny talk","oido","tinydecide","tiny decide"}))return "Oido is in flash. Tiny Talk and its tokenizer plus the two Pico voices live in the models folder. My new command layer is in flash. Older intent files can stay unused.";
-+ if(any(s,{"model files","models folder","model_neo_q4.bin","tok_neo.bin","model.bin","vocab.bin","tinytalk","tiny talk","oido","tinydecide","tiny decide"}))return "Oido is in flash. The Pico voices live in the models folder. Any old Tiny Talk files are ignored. My new command layer is in flash. Older intent files can stay unused.";
-  if(any(s,{"spontaneous answers","spontaneous answer mode"}))return string("Spontaneous answering is ")+(spontaneous?"on. ":"off. ")+"It starts off at reboot. Say enable spontaneous answer mode to opt in unless Action only mode is set.";
-  if(any(s,{"update milo","flash milo","usb installer","update your firmware","update the firmware"}))return "Install my operating system over USB with the matching desktop browser installer. The song page only transfers music.";
-  if(any(s,{"pin codes","credentials","pairing key","pairing keys","wi fi password"}))return "I cannot read out credentials.";
 --- a/main/inference.cpp
 +++ b/main/inference.cpp
 @@ -87,55 +87,6 @@
@@ -241,3 +212,211 @@
 -  return !n||sink(buf,n);
 -}
 -}
+--- a/main/lightshow.hpp
++++ b/main/lightshow.hpp
+@@ -5,10 +5,16 @@
+ #include <cmath>
+ #include <cstring>
+ namespace milo::show {
+-enum class Style { Off, Auto, Aurora, Spectrum, Pulse, Comet, Waves, Ember, Prism };
++enum class Style : uint8_t { Off=0, Auto=1, Aurora=2, Spectrum=3, Pulse=4, Comet=5, Waves=6, Ember=7, Prism=8 };
+ inline std::atomic<Style> style{Style::Off};
+ inline std::atomic<uint32_t> since{};
+ inline void begin(Style pick,uint32_t now){since=now;style=pick;}
++// Stable stored IDs: add styles at the end, never reorder these values.
++inline constexpr uint8_t encodePreference(Style pick){return static_cast<uint8_t>(pick);}
++inline constexpr Style decodePreference(uint8_t raw){
++  return raw<=encodePreference(Style::Prism)?static_cast<Style>(raw):Style::Off;
++}
++bool savePreference(Style pick);
+ inline bool shortPhrase(const string&s){
+  for(auto text:{"light show","lightshow","lights show","light shoe","light shaw","lite show"})
+   if(s==text)return true;
+--- a/main/music_session.hpp
++++ b/main/music_session.hpp
+@@ -33,7 +33,8 @@
+ StreamResult streamOne(const Track &t);
+ void closeStream();
+ #endif
+-inline void trackReset(){show::style=show::Style::Off;show::clearAudio();closeStream();positionMs=durationMs=seekMs=0;wavSeek=false;}
++// Choreography is per song; the user's chosen setting is not.
++inline void trackReset(){show::clearAudio();show::since=uint32_t(now());closeStream();positionMs=durationMs=seekMs=0;wavSeek=false;}
+ inline void stopQueue(){
+  trackReset();
+  playlist.clear();trackPos=0;armMusicMic=false;
+@@ -85,15 +86,21 @@
+    if(s.find(unrelated)!=string::npos)return "";
+  const bool stop=begins(s,"stop ")||begins(s,"end ")||begins(s,"turn off ")||begins(s,"disable ")||
+                  s=="light show off"||s=="lightshow off";
+- const bool start=shortRequest||begins(s,"start ")||begins(s,"begin ")||
++ const bool start=shortRequest||s=="light show on"||s=="lightshow on"||begins(s,"start ")||begins(s,"begin ")||
+                   begins(s,"enable ")||begins(s,"turn on ")||begins(s,"switch on ")||begins(s,"make ")||
+                   begins(s,"do ")||begins(s,"change ")||begins(s,"set ")||
+                   begins(s,"please start ")||begins(s,"can you start ");
+  if(!start&&!stop)return "";
+- if(stop){show::style=show::Style::Off;show::clearAudio();return "Light show off.";}
+- if((!musicHeld&&!musicActive)||trackPos>=playlist.size())return "Start a song first, then say light show.";
+- show::begin(show::parse(s),uint32_t(now()));musicPaused=false;
+- return "Light show on.";
++ const auto pick=stop?show::Style::Off:show::parse(s);
++ show::begin(pick,uint32_t(now()));
++ if(stop)show::clearAudio();
++ if(!show::savePreference(pick))
++   return stop?"Light show off for now. I couldn't save it for restart."
++              :"Light show on for now. I couldn't save it for restart.";
++ if(stop)return "Light show off.";
++ if((!musicHeld&&!musicActive)||trackPos>=playlist.size())
++   return "Light show on. It will start when music plays.";
++ return musicPaused?"Light show on. It will start when music resumes.":"Light show on.";
+ }
+ inline string musicControl(const string &s){
+  if(s=="music controls"||s=="help with music controls"||s=="what are your music controls")
+--- a/main/storage.cpp
++++ b/main/storage.cpp
+@@ -1,5 +1,6 @@
+ #include "app.hpp"
+ #include "intent_sd.hpp"
++#include "lightshow.hpp"
+ #include "session_wav.hpp"
+ #include "board.hpp"
+ #include "driver/sdspi_host.h"
+@@ -210,6 +211,17 @@
+     settingsChanged();
+   }
+ }
++bool show::savePreference(Style pick) {
++  nvs_handle_t h;
++  if (nvs_open("prefs", NVS_READWRITE, &h) != ESP_OK) return false;
++  uint8_t existing=0;
++  const uint8_t want=encodePreference(pick);
++  const auto rc=nvs_get_u8(h, "light_fx", &existing);
++  const bool same=rc==ESP_OK && existing==want;
++  const bool saved=same || (nvs_set_u8(h,"light_fx",want)==ESP_OK && nvs_commit(h)==ESP_OK);
++  nvs_close(h);
++  return saved;
++}
+ void configLoad() {
+   auto file = parsed(readText("config.json", 4096));
+   auto j = file.get();
+@@ -275,6 +287,7 @@
+   if (!ok)
+     for (int i = 0; i < 4; i++)
+       l.corner[i] = i * l.count / 4;
++  show::begin(show::Style::Off,uint32_t(now()));
+   nvs_handle_t h;
+   if (nvs_open("prefs", NVS_READONLY, &h) == ESP_OK) {
+     uint8_t x;
+@@ -286,6 +299,8 @@
+       volume = std::min(100, int(x));
+     if (nvs_get_u8(h, "level", &x) == ESP_OK)
+       brightness = std::clamp(int(x), 1, cfg.limit);
++    if (nvs_get_u8(h, "light_fx", &x) == ESP_OK)
++      show::begin(show::decodePreference(x),uint32_t(now()));
+     // Ignore legacy auto-answer preference on boot.
+     nvs_close(h);
+   }
+--- a/tests/host.cpp
++++ b/tests/host.cpp
+@@ -23,6 +23,9 @@
+ string testUrl, testBody;
+ bool cancelled() { return false; }
+ string studioSpoken;
++uint8_t testLightPreference=0;
++bool testLightSaveSuccess=true;
++bool show::savePreference(Style pick){if(!testLightSaveSuccess)return false;testLightPreference=encodePreference(pick);return true;}
+ namespace wake122 { const char* label(){return "Hey Jarvis";} } // host wake hardware boundary
+ void speakText(string t){studioSpoken=t;}
+ bool emit(const int16_t *p, size_t n) {
+@@ -48,6 +51,33 @@
+ #include "wake121_test.hpp"
+ #include "reminder128.hpp"
+ int main(int argc,char**argv) {
++  if(argc==2&&std::string(argv[1])=="--light-preference"){
++    constexpr auto Off=show::Style::Off,Auto=show::Style::Auto,Aurora=show::Style::Aurora;
++    stopQueue();
++    assert(show::style==Off && show::decodePreference(255)==Off);
++    assert(route("start lightshow",true)=="Light show on. It will start when music plays.");
++    assert(show::style==Auto && !musicActive && !musicHeld);
++    assert(route("start an aurora light show",true).find("Light show on.")==0);
++    assert(show::style==Aurora && testLightPreference==show::encodePreference(Aurora));
++    playlist={{"!0a.wav","First","",100},{"!0b.wav","Second","",100}};
++    trackPos=0;musicHeld=true;musicPaused=true;
++    assert(route("start light show",true).find("when music resumes")!=string::npos);
++    assert(musicPaused && musicHeld && trackPos==0);
++    assert(route("next",true)=="Next song.");
++    assert(trackPos==1 && show::style==Auto && show::frame==0);
++    assert(route("stop music",true)=="Music stopped.");
++    assert(!musicActive && show::style==Auto);
++    show::style=Off;show::begin(show::decodePreference(testLightPreference),uint32_t(now()));
++    assert(show::style==Auto && !musicActive);
++    assert(route("stop light show",true)=="Light show off.");
++    assert(show::style==Off && show::decodePreference(testLightPreference)==Off);
++    assert(route("don't start light show",true)!="Light show on." && show::style==Off);
++    testLightSaveSuccess=false;
++    assert(route("start light show",true).find("couldn't save")!=string::npos);
++    assert(show::style==Auto && show::decodePreference(testLightPreference)==Off);
++    puts("Light show: idle enable, track skip, stop, next play, reboot, paused music, negation and storage failure passed.");
++    return 0;
++  }
+   if(argc==2&&std::string(argv[1])=="--keywords128"){
+     using namespace milo;
+     state={}; clearTimerPrompt();
+@@ -612,10 +642,7 @@
+   assert(route("no",true)=="Canceled." && state.timers.empty());
+   puts("V2A timer duration and uncertain request refusal passed.");
+ 
+-  auto chat = e.generate("User: hello\nBot:", 34, false);
+-  printf("TinyTalk 2: %s\n", chat.c_str());
+-  assert(!chat.empty());
+-  fflush(stdout);
++  assert(route("chat",true).find("open chat is not available")!=string::npos);
+   for(int v=0;v<2;v++) {
+     const string line="Milo can start a timer and play a song.";
+     audio.clear();assert(e.speak(line,v,100));const auto standard=audio.size();
+--- a/main/guide.hpp
++++ b/main/guide.hpp
+@@ -41,7 +41,7 @@
+  case K::Music:return "Say play followed by a title and optionally by the artist. I check the card first. Add offline to keep the search on my card. Say play, next, or cancel. Say music controls for playback help.";
+  case K::Library:return "Say list songs, more songs, or how many songs do I have. Say play my music for a local selection, or play my piano music for a style.";
+  case K::Upload:return "Say upload songs. Open the address on my screen in Safari, enter the code, and choose MP3 or 16 bit PCM WAV files. Tap Finish when done.";
+- case K::Playback:return "I ignore the wake word during music. Tap Action, wait for green, then say next, stop music, resume, or ask a question.";
++ case K::Playback:return "By default I ignore the wake word during music. Tap Action, wait for green, then say next, stop music, resume, or ask a question.";
+  case K::Game:return "Say list skills, then open and the name. Answer after the question. Say quit to exit or again for another round.";
+  case K::Skills:return "I loaded "+to_string(skillCount())+" skills from the skills folder. Each has a JSON file named in index dot JSON. Say list skills to hear them.";
+  case K::Score:return "Say trivia score. Each right answer adds a point. Scores are saved beside the skill in a dot score file.";
+@@ -54,7 +54,7 @@
+  case K::Weather:return "Set latitude and longitude and enable online lookup in config dot JSON. With Wi-Fi and the clock ready, ask about weather today, yesterday, or tomorrow.";
+  case K::Volume:return "Volume is "+to_string(volume.load())+" percent. Press plus or minus or say volume to fifty percent.";
+  case K::Lights:return "Brightness is "+to_string(brightness.load())+" percent. Say set brightness to ten. My limit is "+to_string(cfg.limit)+" percent. My light pin is "+to_string(cfg.rgbPin)+".";
+- case K::Voice:return string(voice?"Voice two":"Voice one")+" is selected. Say use voice one or use voice two. Speak rate is "+to_string(cfg.speechPace)+" percent. "+(steerReady()?"I use the optional Steer voice.":"My Pico voices are American and British English.");
++ case K::Voice:return string(voice?"Voice two":"Voice one")+" is selected. Say use voice one or use voice two. Speak rate is "+to_string(cfg.speechPace)+" percent. "+(steerReady()?"I use the optional Steer voice.":"Voice one is American English Pico. Voice two is British English Pico. No new card files are needed.");
+  case K::Wake:return cfg.actionOnly?"Action only mode is enabled in config dot JSON. Tap Action and wait for green.":
+     (wakeEnabled && wake122::label() ? string("Say ")+wake122::label()+", pause for green, then ask. " : string("No wake phrase is active. Tap Action to speak. ")) + "To choose a phrase, edit milo slash wake word dot text and reboot. Music requires Action.";
+  case K::Mic:return "Hold Action alone for two seconds to mute or unmute. For a microphone test, tap Action twice, wait for Tap to record, then tap once.";
+@@ -70,7 +70,7 @@
+  case K::Help:return "I can play music and games, find live genre stations, run Studio routines, set timers and reminders, remember facts, calculate, explain topics and link to other Milos. Try help with music, list skills, or what's on my card.";
+  case K::Card:return overview();
+  case K::Config:return "In the milo folder, config dot JSON holds startup settings for Wi-Fi, location, clock, lights and listening. I save volume, voice, mute and brightness in board memory.";
+- case K::Models:return "Oido V2 A transcribes your speech. A separate micro Wake Word detector listens for one chosen phrase. Native commands act first. The original Milo command layer helps with uncertain requests. A separate local Milo model answers device guide questions. Tiny Talk is still available for stories and open conversation. "+string(steerReady()?"Steer makes my voice.":"Pico makes my voice.");
++ case K::Models:return "Oido V2 A transcribes your speech. A separate micro Wake Word detector listens for one chosen phrase. Native commands act first. The original Milo command layer helps with uncertain requests. A separate local Milo model answers device guide questions. This build uses no Tiny Talk model. Short stories are built in. "+string(steerReady()?"Steer makes my voice.":"Pico speaks my replies offline.");
+  case K::Sounds:return "My sounds folder holds quick replies and alarm sounds. I use bell sixteen for timers and the reminder WAV for reminders. Try test timer sound or play a chime.";
+  case K::Hardware:return "I use an ESP thirty two S three. Tap Action to listen. Hold it to mute. Use plus and minus for volume. Hold both to pair. My screen shows recognition and replies.";
+  default:return "I missed part of that. Say a song title, a skill name, or help with a feature.";
+@@ -117,7 +117,7 @@
+ inline string specific(const string &s){
+  if(ota_voice::guideTopic(s))return ota_voice::help;
+  if(any(s,{"studio","block coding","block editor","custom routine","custom routines","studio tsv"}))return "Use Milo Speak Studio on Windows to edit blocks or text, then copy studio dot T S V into the milo folder. Say run routine and the trigger. You can use variables, conditions, timers, speech and local music.";
+- if(any(s,{"light show","lightshow","light shoe"}))return "During music, tap Action and wait for green. Say light show. Ordinary music leaves the lights dark. The automatic show blends colors and effects; you can also name Aurora, Spectrum, Pulse, Comet, Waves, Ember or Prism. The cues are cleared when the track ends. Say stop light show to turn it off sooner.";
++ if(any(s,{"light show","lightshow","light shoe"}))return "Say start light show to enable it now or for your next song. It stays enabled across tracks and restarts. If music is playing, tap Action first. You can name Aurora, Spectrum, Pulse, Comet, Waves, Ember or Prism. No show runs without music, and track cues are discarded. Say stop light show to disable it.";
+  if(any(s,{"speak faster","speaking speed","speaking rate","speech rate","tts pace","speech speed","voice speed"}))return "My speech pace is "+to_string(cfg.speechPace)+" percent. Set speech underscore rate underscore percent in config dot JSON and restart. Use one hundred for the old pace.";
+  if(any(s,{"volume meter","volume ring","volume indicator","volume lights"}))return "The white meter fills one pixel at a time, using partial brightness for the current pixel. That uses addressable pixels, which can contain multiple physical LEDs.";
+  if(any(s,{"ws2811","w s 2811","external strip","led order"}))return "For an external strip, set R G B dot T X T to fourteen. Set the number of addressable pixels and their color order in config dot JSON. Follow the wiring guide for power and the level shifter.";
+@@ -148,7 +148,7 @@
+    if(any(s,{"sd","card"}))return "Card select is ten. MOSI is eleven. Clock is twelve. MISO is thirteen.";
+    return "Volume up is pin fifteen, down is sixteen, and Action is seventeen. The screen uses one and two. Ask for microphone, amplifier or card pins.";
+  }
+- if(any(s,{"model files","models folder","model_neo_q4.bin","tok_neo.bin","model.bin","vocab.bin","tinytalk","tiny talk","oido","tinydecide","tiny decide"}))return "Oido is in flash. Tiny Talk and its tokenizer plus the two Pico voices live in the models folder. My new command layer is in flash. Older intent files can stay unused.";
++ if(any(s,{"model files","models folder","model_neo_q4.bin","tok_neo.bin","model.bin","vocab.bin","tinytalk","tiny talk","oido","tinydecide","tiny decide"}))return "Oido is in flash. The Pico voices live in the models folder. Any old Tiny Talk files are ignored. My new command layer is in flash. Older intent files can stay unused.";
+  if(any(s,{"spontaneous answers","spontaneous answer mode"}))return string("Spontaneous answering is ")+(spontaneous?"on. ":"off. ")+"It starts off at reboot. Say enable spontaneous answer mode to opt in unless Action only mode is set.";
+  if(any(s,{"update milo","flash milo","usb installer","update your firmware","update the firmware"}))return "Install my operating system over USB with the matching desktop browser installer. The song page only transfers music.";
+  if(any(s,{"pin codes","credentials","pairing key","pairing keys","wi fi password"}))return "I cannot read out credentials.";
