@@ -1,0 +1,15 @@
+{
+  "channel": "ota",
+  "build": 13107,
+  "files": {},
+  "inputs": {},
+  "checks": {
+    "linked_and_embedded_inputs": {"status": "pending"},
+    "model_and_dataset_provenance": {"status": "pending"},
+    "license_compatibility_and_notices": {"status": "pending"},
+    "source_and_installation": {"status": "pending"},
+    "no_credentials_or_private_keys": {"status": "pending"},
+    "ota_and_rollback": {"status": "pending"},
+    "guide_and_keywords": {"status": "pending"}
+  }
+}

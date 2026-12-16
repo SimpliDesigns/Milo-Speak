@@ -9,3 +9,9 @@ For every release, list every added or changed spoken command before packaging. 
 5. For compatible Wi-Fi releases, include the signed index, matching firmware, and corresponding source. Verify version ordering, matching hashes, and that a failed download or transfer does not select another boot slot.
 
 No exceptions for “small” commands or aliases. If it sounds like a command a user can say, it needs a keyword entry and an answer in Milo Guide.
+
+## Required commercial distribution checks
+
+Every new distribution build must also pass the [commercial release gate](commercial-release.md)
+on the exact staged artifacts before upload. A GitHub preview is not a retail
+clearance. Leave the live Wi-Fi feed unchanged when evidence is incomplete.
