@@ -184,3 +184,60 @@
 +  return "I can answer questions about Milo and run commands, but open chat is not available in this build.";
  }
  } // namespace milo
+--- a/main/app.cpp
++++ b/main/app.cpp
+@@ -7,7 +7,6 @@
+ #include "tasr_seg.h"
+ #include "wake122_native.hpp"
+ #include "mic_filter.hpp"
+-#include "fast_audio.hpp"
+ #include "music.hpp"
+ #include "online_update.hpp"
+ #include "ota_boot_health.hpp"
+@@ -154,11 +153,6 @@
+   for (auto &c : text)
+     if (c == '<' || c == '>' || c == '[' || c == ']' || c == '&')
+       c = ' ';
+-  if(!steerReady() && (text==askBeef || text==beefAnswer)){
+-    bool played=playFood(voice.load(),text==beefAnswer,emit);
+-    wait(100);talking=false;
+-    return played && !cancelled();
+-  }
+   auto file = fixedFile(text);
+   bool ok = !file.empty() && wav(file);
+   if (!ok) {
+--- a/main/fast_audio.hpp
++++ /dev/null
+@@ -1,32 +0,0 @@
+-#pragma once
+-#include "food_reply.hpp"
+-#include <algorithm>
+-#include <cstdint>
+-#include <cstddef>
+-namespace milo {
+-#include "food_clips.inc"
+-// IMA ADPCM, high nibble first. Playback uses the normal volume and cancellation path.
+-inline bool playFood(int voice,bool answer,bool (*sink)(const int16_t*,size_t)){
+-  static constexpr int stepTable[]={
+-    7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,
+-    130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,
+-    1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,
+-    6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767};
+-  static constexpr int delta[]={-1,-1,-1,-1,2,4,6,8};
+-  int i=0,p=0;
+-  int16_t buf[512];size_t n=0;
+-  auto clip=foodClips[(voice?2:0)+(answer?1:0)];
+-  for(size_t j=0;j<clip.len;++j){
+-    for(int shift:{4,0}){
+-      int v=(clip.data[j]>>shift)&15;
+-      int step=stepTable[i];
+-      int d=(step>>3)+((v&4)?step:0)+((v&2)?(step>>1):0)+((v&1)?(step>>2):0);
+-      p=std::clamp(p+((v&8)?-d:d),-32768,32767);
+-      i=std::clamp(i+delta[v&7],0,88);
+-      buf[n++]=int16_t(p);
+-    }
+-    if(n==512){if(!sink(buf,n))return false;n=0;}
+-  }
+-  return !n||sink(buf,n);
+-}
+-}
