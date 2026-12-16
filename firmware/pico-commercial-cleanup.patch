@@ -271,50 +271,6 @@
  }
  inline string musicControl(const string &s){
   if(s=="music controls"||s=="help with music controls"||s=="what are your music controls")
---- a/main/storage.cpp
-+++ b/main/storage.cpp
-@@ -1,5 +1,6 @@
- #include "app.hpp"
- #include "intent_sd.hpp"
-+#include "lightshow.hpp"
- #include "session_wav.hpp"
- #include "board.hpp"
- #include "driver/sdspi_host.h"
-@@ -210,6 +211,17 @@
-     settingsChanged();
-   }
- }
-+bool show::savePreference(Style pick) {
-+  nvs_handle_t h;
-+  if (nvs_open("prefs", NVS_READWRITE, &h) != ESP_OK) return false;
-+  uint8_t existing=0;
-+  const uint8_t want=encodePreference(pick);
-+  const auto rc=nvs_get_u8(h, "light_fx", &existing);
-+  const bool same=rc==ESP_OK && existing==want;
-+  const bool saved=same || (nvs_set_u8(h,"light_fx",want)==ESP_OK && nvs_commit(h)==ESP_OK);
-+  nvs_close(h);
-+  return saved;
-+}
- void configLoad() {
-   auto file = parsed(readText("config.json", 4096));
-   auto j = file.get();
-@@ -275,6 +287,7 @@
-   if (!ok)
-     for (int i = 0; i < 4; i++)
-       l.corner[i] = i * l.count / 4;
-+  show::begin(show::Style::Off,uint32_t(now()));
-   nvs_handle_t h;
-   if (nvs_open("prefs", NVS_READONLY, &h) == ESP_OK) {
-     uint8_t x;
-@@ -286,6 +299,8 @@
-       volume = std::min(100, int(x));
-     if (nvs_get_u8(h, "level", &x) == ESP_OK)
-       brightness = std::clamp(int(x), 1, cfg.limit);
-+    if (nvs_get_u8(h, "light_fx", &x) == ESP_OK)
-+      show::begin(show::decodePreference(x),uint32_t(now()));
-     // Ignore legacy auto-answer preference on boot.
-     nvs_close(h);
-   }
 --- a/tests/host.cpp
 +++ b/tests/host.cpp
 @@ -23,6 +23,9 @@
@@ -384,16 +340,20 @@
   case K::Game:return "Say list skills, then open and the name. Answer after the question. Say quit to exit or again for another round.";
   case K::Skills:return "I loaded "+to_string(skillCount())+" skills from the skills folder. Each has a JSON file named in index dot JSON. Say list skills to hear them.";
   case K::Score:return "Say trivia score. Each right answer adds a point. Scores are saved beside the skill in a dot score file.";
-@@ -54,7 +54,7 @@
+@@ -54,9 +54,10 @@
   case K::Weather:return "Set latitude and longitude and enable online lookup in config dot JSON. With Wi-Fi and the clock ready, ask about weather today, yesterday, or tomorrow.";
   case K::Volume:return "Volume is "+to_string(volume.load())+" percent. Press plus or minus or say volume to fifty percent.";
   case K::Lights:return "Brightness is "+to_string(brightness.load())+" percent. Say set brightness to ten. My limit is "+to_string(cfg.limit)+" percent. My light pin is "+to_string(cfg.rgbPin)+".";
 - case K::Voice:return string(voice?"Voice two":"Voice one")+" is selected. Say use voice one or use voice two. Speak rate is "+to_string(cfg.speechPace)+" percent. "+(steerReady()?"I use the optional Steer voice.":"My Pico voices are American and British English.");
 + case K::Voice:return string(voice?"Voice two":"Voice one")+" is selected. Say use voice one or use voice two. Speak rate is "+to_string(cfg.speechPace)+" percent. "+(steerReady()?"I use the optional Steer voice.":"Voice one is American English Pico. Voice two is British English Pico. No new card files are needed.");
   case K::Wake:return cfg.actionOnly?"Action only mode is enabled in config dot JSON. Tap Action and wait for green.":
-     (wakeEnabled && wake122::label() ? string("Say ")+wake122::label()+", pause for green, then ask. " : string("No wake phrase is active. Tap Action to speak. ")) + "To choose a phrase, edit milo slash wake word dot text and reboot. Music requires Action.";
+-    (wakeEnabled && wake122::label() ? string("Say ")+wake122::label()+", pause for green, then ask. " : string("No wake phrase is active. Tap Action to speak. ")) + "To choose a phrase, edit milo slash wake word dot text and reboot. Music requires Action.";
++    (wakeEnabled && wake122::label() ? string("Say ")+wake122::label()+", pause for green, then ask. " : string("No wake phrase is active. Tap Action to speak. ")) + "To choose a phrase, edit milo slash wake word dot text and reboot. " +
++    (cfg.musicBarge?"Music wake is experimental. Wait for green before a command; Action is the fallback.":"During music, tap Action unless experimental music wake is enabled.");
   case K::Mic:return "Hold Action alone for two seconds to mute or unmute. For a microphone test, tap Action twice, wait for Tap to record, then tap once.";
-@@ -70,7 +70,7 @@
+  case K::Status:return system();
+  case K::Network:return string(wifi?"Wi-Fi connected. ":"Wi-Fi offline. ")+(cfg.online?"Online lookup is enabled. ":"Online lookup is off. ")+"I recognize speech and run my command model locally.";
+@@ -70,7 +71,7 @@
   case K::Help:return "I can play music and games, find live genre stations, run Studio routines, set timers and reminders, remember facts, calculate, explain topics and link to other Milos. Try help with music, list skills, or what's on my card.";
   case K::Card:return overview();
   case K::Config:return "In the milo folder, config dot JSON holds startup settings for Wi-Fi, location, clock, lights and listening. I save volume, voice, mute and brightness in board memory.";
@@ -402,7 +362,7 @@
   case K::Sounds:return "My sounds folder holds quick replies and alarm sounds. I use bell sixteen for timers and the reminder WAV for reminders. Try test timer sound or play a chime.";
   case K::Hardware:return "I use an ESP thirty two S three. Tap Action to listen. Hold it to mute. Use plus and minus for volume. Hold both to pair. My screen shows recognition and replies.";
   default:return "I missed part of that. Say a song title, a skill name, or help with a feature.";
-@@ -117,7 +117,7 @@
+@@ -117,7 +118,7 @@
  inline string specific(const string &s){
   if(ota_voice::guideTopic(s))return ota_voice::help;
   if(any(s,{"studio","block coding","block editor","custom routine","custom routines","studio tsv"}))return "Use Milo Speak Studio on Windows to edit blocks or text, then copy studio dot T S V into the milo folder. Say run routine and the trigger. You can use variables, conditions, timers, speech and local music.";
@@ -411,7 +371,7 @@
   if(any(s,{"speak faster","speaking speed","speaking rate","speech rate","tts pace","speech speed","voice speed"}))return "My speech pace is "+to_string(cfg.speechPace)+" percent. Set speech underscore rate underscore percent in config dot JSON and restart. Use one hundred for the old pace.";
   if(any(s,{"volume meter","volume ring","volume indicator","volume lights"}))return "The white meter fills one pixel at a time, using partial brightness for the current pixel. That uses addressable pixels, which can contain multiple physical LEDs.";
   if(any(s,{"ws2811","w s 2811","external strip","led order"}))return "For an external strip, set R G B dot T X T to fourteen. Set the number of addressable pixels and their color order in config dot JSON. Follow the wiring guide for power and the level shifter.";
-@@ -148,7 +148,7 @@
+@@ -148,7 +149,7 @@
     if(any(s,{"sd","card"}))return "Card select is ten. MOSI is eleven. Clock is twelve. MISO is thirteen.";
     return "Volume up is pin fifteen, down is sixteen, and Action is seventeen. The screen uses one and two. Ask for microphone, amplifier or card pins.";
   }
@@ -420,3 +380,213 @@
   if(any(s,{"spontaneous answers","spontaneous answer mode"}))return string("Spontaneous answering is ")+(spontaneous?"on. ":"off. ")+"It starts off at reboot. Say enable spontaneous answer mode to opt in unless Action only mode is set.";
   if(any(s,{"update milo","flash milo","usb installer","update your firmware","update the firmware"}))return "Install my operating system over USB with the matching desktop browser installer. The song page only transfers music.";
   if(any(s,{"pin codes","credentials","pairing key","pairing keys","wi fi password"}))return "I cannot read out credentials.";
+--- a/main/storage.cpp
++++ b/main/storage.cpp
+@@ -1,5 +1,6 @@
+ #include "app.hpp"
+ #include "intent_sd.hpp"
++#include "lightshow.hpp"
+ #include "session_wav.hpp"
+ #include "board.hpp"
+ #include "driver/sdspi_host.h"
+@@ -210,6 +211,17 @@
+     settingsChanged();
+   }
+ }
++bool show::savePreference(Style pick) {
++  nvs_handle_t h;
++  if (nvs_open("prefs", NVS_READWRITE, &h) != ESP_OK) return false;
++  uint8_t existing=0;
++  const uint8_t want=encodePreference(pick);
++  const auto rc=nvs_get_u8(h, "light_fx", &existing);
++  const bool same=rc==ESP_OK && existing==want;
++  const bool saved=same || (nvs_set_u8(h,"light_fx",want)==ESP_OK && nvs_commit(h)==ESP_OK);
++  nvs_close(h);
++  return saved;
++}
+ void configLoad() {
+   auto file = parsed(readText("config.json", 4096));
+   auto j = file.get();
+@@ -243,6 +255,7 @@
+   cfg.actionOnly = flag(j,"action_only");
+   cfg.ttsBarge = flag(j,"experimental_tts_barge");
+   cfg.musicBarge = flag(j,"experimental_music_wake");
++  ESP_LOGI("MiloBarge","Music wake setting: %s",cfg.musicBarge?"on":"off");
+   auto pin = trim(readText("rgb.txt",16));
+   cfg.rgbPin = pin=="38" ? 38 : pin=="14" ? 14 : 48;
+   cfg.ws2811 = cfg.rgbPin==14 && flag(j,"ws2811");
+@@ -275,6 +288,7 @@
+   if (!ok)
+     for (int i = 0; i < 4; i++)
+       l.corner[i] = i * l.count / 4;
++  show::begin(show::Style::Off,uint32_t(now()));
+   nvs_handle_t h;
+   if (nvs_open("prefs", NVS_READONLY, &h) == ESP_OK) {
+     uint8_t x;
+@@ -286,6 +300,8 @@
+       volume = std::min(100, int(x));
+     if (nvs_get_u8(h, "level", &x) == ESP_OK)
+       brightness = std::clamp(int(x), 1, cfg.limit);
++    if (nvs_get_u8(h, "light_fx", &x) == ESP_OK)
++      show::begin(show::decodePreference(x),uint32_t(now()));
+     // Ignore legacy auto-answer preference on boot.
+     nvs_close(h);
+   }
+--- a/main/hardware.cpp
++++ b/main/hardware.cpp
+@@ -110,20 +110,21 @@
+ int resamplePhase=0, speakerRate=0;
+ int speakerWrite=0,speakerSamples=0;
+ uint32_t sampledSpeech=0;
+-std::atomic<bool> referenceGap{};
+ uint32_t outputSession(bool music){
+  return 2u*ttsBargeSession.load()+(music?1u:0u);
+ }
+ void saveSpeakerReference(const int16_t *samples,size_t count,int rate,bool music){
+- std::unique_lock<std::mutex> lock(bargeRefLock,std::try_to_lock);
+- if(!lock){referenceGap=true;return;}
++ // Producer and snapshot share this tiny memory-only critical section.
++ // A try-lock skip used to reset the entire 160 ms reference on the next
++ // block, repeatedly starving wake detection under cross-core contention.
++ Lock lock(bargeRefLock);
+  if(!speakerReference){
+   speakerReference=static_cast<int16_t *>(heap_caps_malloc(2*barge_tts::refLen*sizeof(int16_t),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
+   if(!speakerReference)return;
+   speakerSnapshot=speakerReference+barge_tts::refLen;
+  }
+  const auto session=outputSession(music);
+- if(referenceGap.exchange(false) || session!=sampledSpeech || rate!=speakerRate){
++ if(session!=sampledSpeech || rate!=speakerRate){
+   sampledSpeech=session;speakerRate=rate;speakerWrite=speakerSamples=resamplePhase=0;
+  }
+  for(size_t i=0;i<count;i++){
+@@ -137,8 +138,8 @@
+  }
+ }
+ int speakerRef(uint32_t session){
+- std::unique_lock<std::mutex> lock(bargeRefLock,std::try_to_lock);
+- if(!lock || referenceGap || session!=sampledSpeech)return 0;
++ Lock lock(bargeRefLock);
++ if(!speakerReference || session!=sampledSpeech)return 0;
+  int i=(speakerWrite+barge_tts::refLen-speakerSamples)%barge_tts::refLen;
+  for(int n=0;n<speakerSamples;n++)speakerSnapshot[n]=speakerReference[(i+n)%barge_tts::refLen];
+  return speakerSamples;
+@@ -160,7 +161,7 @@
+   int skip = 0;
+   bool running = true;
+   uint32_t bargeSession=0,bargeEpoch=0;
+-  bool interruptedSpeech=false;
++  bool interruptedSpeech=false, refAnnounced=false;
+   barge_tts::Echo echo;
+   barge_tts::Guard bargeGuard;
+   int16_t bargeIn[320]; // reuse frame.data for the cancellation output
+@@ -202,7 +203,7 @@
+       const bool music=mode==BargeMode::Music;
+       const auto session=outputSession(music);
+       if(session!=bargeSession){
+-        bargeSession=session;bargeEpoch=listenEpoch;interruptedSpeech=false;
++        bargeSession=session;bargeEpoch=listenEpoch;interruptedSpeech=false;refAnnounced=false;
+         echo.reset();bargeGuard.reset();
+         if(!wake122::fresh()){wakeEnabled=false;continue;}
+         resetBargeWake=true;
+@@ -210,12 +211,19 @@
+       if(interruptedSpeech || bargeEpoch!=listenEpoch)continue;
+       const int count=speakerRef(session);
+       if(count<barge_tts::refLen){echo.reset();bargeGuard.reset();continue;}
++      if(music && !refAnnounced){
++        ESP_LOGI("MiloBarge","Music wake reference ready");
++        refAnnounced=true;
++      }
+       for(int i=0;i<320;i++)bargeIn[i]=int16_t(raw[i]>>16);
+       std::fill(frame.data,frame.data+320,0);
+       const bool near=echo.frame(bargeIn,speakerSnapshot,count,frame.data);
+       const auto result=wake122::feed(frame.data,320);
+       if(result==wake122::Tick::Failed){wakeEnabled=false;continue;}
+-      if(bargeGuard.allow(near,result==wake122::Tick::Wake) && mode==bargeMode() &&
++      const bool hit=result==wake122::Tick::Wake;
++      const bool accepted=bargeGuard.allow(near,hit);
++      if(music && hit)ESP_LOGI("MiloBarge","Music wake hypothesis: %s",accepted?"accepted":"echo guard");
++      if(accepted && mode==bargeMode() &&
+           session==outputSession(music) && bargeEpoch==listenEpoch){
+         interruptedSpeech=true;
+         // Abort TTS and hand off to the same epoch-checked path as Action.
+--- /dev/null
++++ b/tests/music_wake_reference_test.py
+@@ -0,0 +1,77 @@
++"""Exercise the real speaker history functions with host locks and buffers."""
++from pathlib import Path
++from tempfile import TemporaryDirectory
++import subprocess
++base=Path(__file__).resolve().parents[1]
++hardware=(base/"main/hardware.cpp").read_text()
++a=hardware.index("std::mutex bargeRefLock;")
++b=hardware.index("enum class BargeMode",a)
++head=r'''
++#include <algorithm>
++#include <array>
++#include <atomic>
++#include <cassert>
++#include <chrono>
++#include <cstdlib>
++#include <future>
++#include <iostream>
++#include <mutex>
++#include <thread>
++#include <vector>
++#include "barge_tts.hpp"
++using milo::barge_tts::refLen;
++namespace barge_tts=milo::barge_tts;
++using Lock=std::lock_guard<std::mutex>;
++std::atomic<uint32_t> ttsBargeSession{};
++static constexpr unsigned MALLOC_CAP_SPIRAM=1,MALLOC_CAP_8BIT=2;
++void* heap_caps_malloc(size_t n,unsigned){return std::malloc(n);}
++'''
++test=r'''
++int main(){
++  std::vector<int16_t> initial(2*refLen,0);
++  for(int i=0;i<refLen;i++)initial[2*i]=int16_t(i);
++  saveSpeakerReference(initial.data(),refLen,16000,true);
++  assert(speakerRef(outputSession(true))==refLen);
++  std::array<int16_t,512> next{};
++  for(int i=0;i<256;i++)next[2*i]=int16_t(refLen+i);
++  std::future<void> writer;
++  {
++    Lock micCopy(bargeRefLock);
++    std::promise<void> began;
++    auto entered=began.get_future();
++    writer=std::async(std::launch::async,[&]{
++      began.set_value();
++      saveSpeakerReference(next.data(),256,16000,true);
++    });
++    entered.wait();
++    assert(writer.wait_for(std::chrono::milliseconds(25))==std::future_status::timeout);
++  }
++  writer.get();
++  // No discarded block, discontinuity, or 160 ms warm-up after contention.
++  assert(speakerRef(outputSession(true))==refLen);
++  for(int i=0;i<refLen;i++)assert(speakerSnapshot[i]==256+i);
++  const auto old=outputSession(true);
++  ++ttsBargeSession;
++  assert(speakerRef(outputSession(true))==0);
++  saveSpeakerReference(next.data(),256,48000,true);
++  assert(speakerRef(outputSession(true))==85);
++  assert(speakerRef(old)==0);
++  assert(speakerRef(outputSession(false))==0);
++  // Playback-only correlation remains blocked, and the wake model and
++  // near-speech guard must both agree before a handoff is accepted.
++  barge_tts::Guard guard;
++  assert(!guard.allow(false,true));
++  assert(!guard.allow(true,true));
++  assert(!guard.allow(true,true));
++  assert(guard.allow(true,true));
++  guard.reset();
++  assert(!guard.allow(false,true));
++  std::cout<<"PASS: coherent speaker history under lock contention; session/rate and echo guard checks\n";
++}
++'''
++with TemporaryDirectory(prefix="milo-wake-reference-") as d:
++    f=Path(d)/"test.cpp"
++    f.write_text(head+hardware[a:b]+test)
++    out=f.with_suffix("")
++    subprocess.run(["g++","-std=c++17","-O2","-pthread","-I",str(base/"main"),str(f),"-o",str(out)],check=True)
++    subprocess.run([str(out)],check=True)
