@@ -1,0 +1,226 @@
+--- a/main/hardware.cpp
++++ b/main/hardware.cpp
+@@ -188,7 +188,7 @@
+ enum class BargeMode { None, Music, Speech };
+ BargeMode bargeMode(){
+  if(!barge_tts::enabled(wakeEnabled&&!cfg.actionOnly,!cfg.bench,mute,hot,alarmDue,until(pairEnd)) || critical ||
+-    traceActive || training || until(previewUntil))
++    traceActive || training || until(previewUntil) || matter_bridge::commissioningActive())
+    return BargeMode::None;
+  if(musicActive) return !musicTap && !musicHeld && !musicPaused &&
+    !talking && !playing ? BargeMode::Music : BargeMode::None;
+@@ -204,9 +204,17 @@
+  capture=true;
+  return true;
+ }
+-static void micTask(void *) {
++// A playback-wake invocation is substantially deeper than ordinary capture.
++struct MicScratch {
+   int32_t raw[320];
+   Frame frame;
++  int16_t bargeIn[320];
++};
++static MicScratch *micScratch=nullptr;
++static void micTask(void *) {
++  auto &raw=micScratch->raw;
++  auto &frame=micScratch->frame;
++  auto &bargeIn=micScratch->bargeIn;
+   MicFilter filter,bargeFilter;
+   int skip = 0;
+   bool running = true;
+@@ -214,7 +222,7 @@
+   bool interruptedSpeech=false, refAnnounced=false;
+   barge_tts::Echo echo;
+   barge_tts::Guard bargeGuard;
+-  int16_t bargeIn[320]; // reuse frame.data for the cancellation output
++  bool reportedLowStack=false;
+   for (;;) {
+     auto mode=bargeMode();
+     const auto handoff=bargePending(listenEpoch);
+@@ -255,12 +263,18 @@
+     }
+     local_ota::bootHealthReport(local_ota::InputPipelineReady);
+     if(barge && (mode==bargeMode() || (handoff && mode==BargeMode::Music && musicActive))){
++      // Yield even if the I2S DMA queue has backlogged frames; do not monopolize CPU0.
++      wait(1);
+       const bool music=mode==BargeMode::Music;
+       const auto session=outputSession(music);
+       if(session!=bargeSession){
+         bargeSession=session;bargeEpoch=listenEpoch;interruptedSpeech=false;refAnnounced=false;
+         echo.reset();bargeGuard.reset();bargeFilter={};
+         if(handoff)continue; // old reference invalid during final drain
++        if(uxTaskGetStackHighWaterMark(nullptr)<2048){
++          if(!reportedLowStack){ESP_LOGW("MiloBarge","Wake reset deferred: mic stack headroom low");reportedLowStack=true;}
++          continue;
++        }
+         if(!wake122::fresh()){wakeEnabled=false;continue;}
+         resetBargeWake=true;
+       }
+@@ -280,6 +294,12 @@
+         for(auto &v:frame.data)v=bargeFilter.process(near?v:0);
+         storeHandoff(frame);skip=0;continue;
+       }
++      // Do not invoke the model when stack headroom is already depleted.
++      // Quiet wake / Action remain usable even when playback wake is deferred.
++      if(uxTaskGetStackHighWaterMark(nullptr)<2048){
++        if(!reportedLowStack){ESP_LOGW("MiloBarge","Playback wake deferred: mic stack headroom low");reportedLowStack=true;}
++        continue;
++      }
+       const auto result=wake122::feed(frame.data,320);
+       if(result==wake122::Tick::Failed){wakeEnabled=false;continue;}
+       const bool hit=result==wake122::Tick::Wake;
+@@ -373,8 +393,8 @@
+     if (i2s_channel_write(tx, stereo, k * 4, &put, 200) != ESP_OK ||
+         put != k * 4)
+       return false;
+-    if(!preview && !alert && talking && wakeEnabled && !cfg.actionOnly)saveSpeakerReference(stereo,k,rate,false);
+-    else if(!preview && !alert && musicActive && wakeEnabled && !cfg.actionOnly)
++    if(!preview && !alert && talking && wakeEnabled && !cfg.actionOnly && !matter_bridge::commissioningActive())saveSpeakerReference(stereo,k,rate,false);
++    else if(!preview && !alert && musicActive && wakeEnabled && !cfg.actionOnly && !matter_bridge::commissioningActive())
+       saveSpeakerReference(stereo,k,rate,true);
+     if (!alert && !preview) {
+       auto origin = speechEpoch.exchange(0);
+@@ -729,8 +749,14 @@
+   if (buffer)
+     samples = xQueueCreateStatic(500, sizeof(Frame), buffer, &queue);
+   if (initAudio(true) && samples) {
+-    if(mute) local_ota::bootHealthReport(local_ota::InputPipelineReady);
+-    task(micTask, "mic", 5120, 14, 0);
++    micScratch=static_cast<MicScratch*>(heap_caps_calloc(1,sizeof(MicScratch),MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT));
++    if(micScratch){
++      if(xTaskCreatePinnedToCore(micTask,"mic",8192,nullptr,14,nullptr,0)==pdPASS){
++        if(mute) local_ota::bootHealthReport(local_ota::InputPipelineReady);
++      }else{
++        free(micScratch);micScratch=nullptr;samples=nullptr;error("Mic task allocation");
++      }
++    }else{samples=nullptr;error("Mic scratch allocation");}
+   }
+   else
+     error("INMP441 channel");
+--- a/main/matter_bridge.cpp
++++ b/main/matter_bridge.cpp
+@@ -43,7 +43,7 @@
+ using namespace matter_policy;
+ using namespace esp_matter::controller;
+ using namespace chip::app::Clusters;
+-std::atomic<bool> ready{},pairing{},portal{},remoteBusy{},enabled{},starting{},attempted{},lowMemory{};
++std::atomic<bool> ready{},pairing{},portal{},remoteBusy{},enabled{},starting{},attempted{},lowMemory{},requested{};
+ std::atomic<uint32_t> lastPreflight{};
+ bool resources(bool pair){
+  const unsigned i=MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT,p=MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT;
+@@ -119,7 +119,7 @@
+  logResources("initialized");ready=true;starting=false;
+ }
+ void worker(void*){
+- if(!idleForMatter()){starting=false;attempted=false;vTaskDelete(nullptr);return;}
++ if(!idleForMatter()||!resources(true)){starting=false;attempted=false;lowMemory=true;vTaskDelete(nullptr);return;}
+  logResources("startup");
+  if(!matter_controller_client::prepare_milo_instance()||!miloMatterPrepareInteractionEngine()){starting=false;lowMemory=true;attempted=false;vTaskDelete(nullptr);return;}
+  if(auto* sta=esp_netif_get_handle_from_ifkey("WIFI_STA_DEF"))esp_netif_create_ip6_linklocal(sta);
+@@ -130,7 +130,7 @@
+ void start(){enabled=cfg.matterEnabled;}
+ bool commissioningActive(){return starting||portal||pairing||remoteBusy;}
+ void service(){
+- if(!enabled||attempted||!idleForMatter()||(lastPreflight.load()&&ms()-lastPreflight.load()<30000))return;
++ if(!shouldStart(enabled,requested,attempted,idleForMatter())||(lastPreflight.load()&&ms()-lastPreflight.load()<30000))return;
+  lastPreflight=ms();lowMemory=!resources(false);
+  logResources(lowMemory?"startup deferred: low memory":"startup admission");
+  if(lowMemory)return;
+@@ -152,12 +152,19 @@
+  if(xTaskCreatePinnedToCore(awaitNetwork,"matter-pair",6144,p,3,nullptr,1)!=pdPASS){delete p;pairing=false;return false;}return true;
+ }
+ std::string command(const std::string&s){
+- if(s=="help with matter")return "Matter controls supported lights and plugs already on your network. In Alexa, open the device, Other Assistants and Apps, then Add another. Say start Matter pairing and press Action, then enter the new code in my private setup page. Once paired, say turn on followed by its nickname. Ask Matter status for results.";
++ if(s=="help with matter")return "Matter controls supported lights and plugs already on your network. In Alexa, open the device, Other Assistants and Apps, then Add another. Say start Matter pairing. If I need time to start, repeat the command when ready, then press Action and enter the new code in my private setup page. Once paired, say turn on followed by its nickname. Ask Matter status for results.";
+  auto q=parse(s);if(q.kind==Kind::None)return {};
+  Peer peer{};if((q.kind==Kind::ExternalOn||q.kind==Kind::ExternalOff)&&!find(q.argument,peer))return q.explicitMatter?"That Matter device has not been added.":"";
+- if(q.kind==Kind::Status)return lowMemory&&!ready?"Matter startup deferred to protect voice memory.":!ready?"Matter controller is not ready. Check Wi-Fi, time and Matter setup.":pairing?"Matter commissioning is in progress.":lastPair==-1?"The last pairing failed.":remoteBusy?"Waiting for the Matter device.":lastRemote==-1?"The last Matter command failed.":lastRemote==1?"The last Matter command succeeded.":lastPair==1?"The last pairing succeeded.":"Matter controller is ready.";
+- if(q.kind==Kind::CancelPair){pending=0;portal=false;return pairing?"An authenticated commissioning exchange is active. Wait for its result.":"Pairing request cancelled.";}
+- if(!ready||!wifi)return "Matter is not ready.";
++ if(q.kind==Kind::Status)return !enabled?"Matter is disabled in settings.":starting?"Matter is starting.":lowMemory&&!ready?"Matter startup deferred to protect voice memory.":!ready?"Matter is on demand. Say start Matter pairing or control a paired device.":pairing?"Matter commissioning is in progress.":lastPair==-1?"The last pairing failed.":remoteBusy?"Waiting for the Matter device.":lastRemote==-1?"The last Matter command failed.":lastRemote==1?"The last Matter command succeeded.":lastPair==1?"The last pairing succeeded.":"Matter controller is ready.";
++ if(q.kind==Kind::CancelPair){pending=0;portal=false;if(!starting)requested=false;return pairing?"An authenticated commissioning exchange is active. Wait for its result.":"Pairing request cancelled.";}
++ if(!enabled)return "Matter is disabled in settings.";
++ if(!wifi||!validTime)return "Matter needs Wi-Fi and a synchronized clock.";
++ if(!ready){
++   if(!attempted){requested=true;
++     return lowMemory?"Matter needs more free memory. Try again when idle.":"Matter will start when I finish speaking. Try again in a moment.";
++   }
++   return starting?"Matter is starting. Try again in a moment.":"Matter startup failed. Restart Milo and try again.";
++ }
+  if(q.kind==Kind::Pair){if(pairing||remoteBusy||hot||critical||mute||alarmDue||musicHeld||musicActive||updates::networkBusy()||until(pairEnd))return "Finish music, updates or alerts before pairing.";if(!resources(true)){logResources("pairing deferred: low memory");return "Not enough free memory to pair safely right now.";}pending=ms()+30000;return "Press Action within thirty seconds to open the private setup network. Use your device's temporary Matter sharing code.";}
+  if(pairing||updates::networkBusy()||!resources(true)||remoteBusy.exchange(true))return "Matter is busy or low on memory. Try again when idle.";
+  auto*j=new(std::nothrow) RemoteJob(peer,q.kind==Kind::ExternalOn);if(!j){remoteBusy=false;return "Not enough memory.";}
+--- a/main/matter_policy.hpp
++++ b/main/matter_policy.hpp
+@@ -23,9 +23,10 @@
+ }
+ inline bool codeOK(V c){if(c.size()!=11&&c.size()!=21)return false;for(char v:c)if(v<'0'||v>'9')return false;return true;}
+ constexpr bool resourcesOK(unsigned internalFree,unsigned internalLargest,unsigned psramFree,unsigned psramLargest,bool commissioning){
+- return internalFree >= (commissioning?24576u:32768u) &&
+-        internalLargest >= (commissioning?8192u:10240u) &&
++ return internalFree >= (commissioning?32768u:40960u) &&
++        internalLargest >= (commissioning?10240u:16384u) &&
+         psramFree >= (commissioning?358400u:524288u) && psramLargest>=(commissioning?131072u:163840u);
+ }
++constexpr bool shouldStart(bool enabled,bool requested,bool attempted,bool idle){return enabled&&requested&&!attempted&&idle;}
+ constexpr bool validWindow(uint32_t expiry,uint32_t now){return expiry&&int32_t(expiry-now)>0;}
+ }
+--- a/main/app.cpp
++++ b/main/app.cpp
+@@ -5,6 +5,7 @@
+ #include "listen_turn.hpp"
+ #include "oled.hpp"
+ #include "esp_heap_caps.h"
++#include "esp_system.h"
+ #include "nvs_flash.h"
+ #include "tasr_seg.h"
+ #include "wake122_native.hpp"
+@@ -146,6 +147,11 @@
+     ESP_LOGI("Bench", "Milo > %s", input.c_str());
+     return true;
+   }
++  ESP_LOGI("MiloVoice","Speech start: internal %u largest %u PSRAM %u stack %u",
++    unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)),
++    unsigned(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)),
++    unsigned(heap_caps_get_free_size(MALLOC_CAP_SPIRAM)),
++    unsigned(uxTaskGetStackHighWaterMark(nullptr)));
+   resetVoice=true;
+   ++ttsBargeSession;
+   talking = true;
+@@ -181,6 +187,7 @@
+   }
+   wait(100);
+   talking = false;
++  ESP_LOGI("MiloVoice","Speech end: ok %d stack %u",int(ok),unsigned(uxTaskGetStackHighWaterMark(nullptr)));
+   return ok && !cancelled();
+ }
+ void speakText(string s) { speak(s); }
+@@ -700,6 +707,7 @@
+   }
+ }
+ void init() {
++  ESP_LOGI("Milo","Reset reason %d",int(esp_reset_reason()));
+   local_ota::bootHealthBegin();
+   if (nvs_flash_init() != ESP_OK) {
+     error("NVS unavailable, refusing to reset privacy settings");
+--- a/tests/matter_controller_policy.cpp
++++ b/tests/matter_controller_policy.cpp
+@@ -10,9 +10,14 @@
+ assert(aliasOK("desk lamp")&&aliasOK("plug 1"));
+ assert(!aliasOK("two  spaces")&&!aliasOK("outside\tbad"));
+ assert(codeOK("12345678901")&&!codeOK("1234")&&!codeOK("1234567890x"));
+-assert(resourcesOK(32768,10240,524288,163840,false));
+-assert(!resourcesOK(32767,10240,524288,163840,false));
+-assert(!resourcesOK(24576,8192,358400,131071,true));
+-assert(resourcesOK(24576,8192,358400,131072,true));
++assert(resourcesOK(40960,16384,524288,163840,false));
++assert(!resourcesOK(40959,16384,524288,163840,false));
++assert(!resourcesOK(32768,10240,358400,131071,true));
++assert(resourcesOK(32768,10240,358400,131072,true));
++assert(!shouldStart(true,false,false,true));
++assert(shouldStart(true,true,false,true));
++assert(!shouldStart(true,true,true,true));
++assert(!shouldStart(true,true,false,false));
++assert(!shouldStart(false,true,false,true));
+ assert(validWindow(120,100)&&!validWindow(120,120));
+ }
