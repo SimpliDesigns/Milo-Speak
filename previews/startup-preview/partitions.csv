@@ -1,0 +1,10 @@
+# Diagnostic alternative ONLY: requires rewriting Oido + LM (not SD).
+# Separate signed layout ABI required; incompatible with the current prototype.
+# Name,Type,SubType,Offset,Size
+nvs,data,nvs,0x9000,0x6000
+phy_init,data,phy,0xf000,0x1000
+ota_0,app,ota_0,0x10000,0x2f0000
+oido,data,0x40,0x300000,0x770000
+oido_lm,data,0x41,0xa70000,0x140000
+ota_1,app,ota_1,0xbc0000,0x2f0000
+otadata,data,ota,0xfc0000,0x2000

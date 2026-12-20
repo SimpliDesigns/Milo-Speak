@@ -1,0 +1,899 @@
+--- /dev/null
++++ b/main/command_phrases.hpp
+@@ -0,0 +1,118 @@
++#pragma once
++#include <string_view>
++namespace milo::command_phrases {
++using View=std::string_view;
++// These are grammar frames, not separately allocated strings.
++inline constexpr View lead[]={"","please ","kindly ","can you ","could you ","would you ",
++ "will you ","would you mind ","could you kindly ","can you please ","could you please ",
++ "would you please ","go ahead and ","can we ","could we ","would you be able to ",
++ "can you go ahead and ","could you go ahead and ","time to ","i would like you to ","i need you to "};
++inline constexpr View tail[]={""," please"," for me"," right now"," for me please"," now"};
++struct Alias {View heard,canonical;};
++inline constexpr Alias fixed[]={
++ {"playing music","play music"},{"playin music","play music"},{"play some music","play music"},
++ {"playing some music","play music"},{"play me music","play music"},{"play the music","play music"},
++ {"put some music on","play music"},{"put music on","play music"},{"get some music going","play music"},
++ {"put on some tunes","play music"},{"put on music","play music"},{"start playing music","play music"},
++ {"playing my music","play my music"},{"play my card music","play my music"},
++ {"what is playing","what is playing"},{"what's playing","what is playing"},
++ {"what song is this","what song is playing"},{"what track is this","what song is playing"},
++ {"hold the music","pause music"},{"keep playing the music","resume music"},
++ {"turn off the music","stop music"},{"skip this song","next song"},{"go back a song","previous song"},
++ {"play this song from the start","restart song"},{"loop this track","repeat song"},
++ {"loop the whole playlist","repeat queue"},{"stop the loop","stop repeat"},
++ {"turn the lightshow on","start light show"},{"turn the lightshow off","stop light show"},
++ {"turn the light show on","start light show"},{"turn the light show off","stop light show"},
++ {"volume status","check volume"},{"brightness status","check brightness"},
++ {"how loud are you","check volume"},{"how bright are the lights","check brightness"},
++ {"am i connected to wifi","wifi status"},{"are you on wifi","wifi status"},
++ {"what is the wifi status","wifi status"},{"show me my devices","list devices"},
++ {"what is today's date","date"},{"tell me today's date","date"},
++ {"tell me what time it is","time"},{"give me the time","time"},
++ {"show my saved notes","list notes"},{"what did i write down","list notes"},
++ {"check my focus session","focus status"},{"pause my focus session","pause focus"},
++ {"continue my focus session","resume focus"},{"end my focus session","stop focus"},
++ {"weather for today","weather today"},{"weather for tomorrow","weather tomorrow"},
++ {"weather for yesterday","weather yesterday"},{"what is the forecast","weather today"},
++ {"how are my timers","list timers"},{"what timers are running","list timers"},
++ {"what reminders do i have","list reminders"},{"what alarms are set","list alarms"},
++ {"what apps can i use","list apps"},{"what can i say","list keywords"},
++ {"pausing music","pause music"},{"resuming music","resume music"},{"stopping music","stop music"},
++ {"skip to the next track","next song"},{"skip to the previous track","previous song"},
++ {"how far along is the track","track position"},{"where am i in the song","song position"},
++ {"show the upcoming songs","list queue"},{"what is up next in the queue","list queue"},
++ {"stop shuffling the queue","shuffle off"},{"what is the repeat mode","repeat status"},
++ {"show all the songs on my card","list songs"},
++ {"turn the microphone back on","unmute microphone"},{"is the network connected","wifi status"},
++ {"check the sd card","run diagnostics"},{"how is the card doing","run diagnostics"},
++ {"tell me about matter status","matter status"},{"check smart home connection","matter status"},
++ {"check my paired devices","list devices"},{"show my saved facts","list memories"},
++ {"read my saved memories","list memories"},{"read me the morning news","morning news"},
++ {"play ocean waves","play ocean sounds"},{"play the sound of rain","play rain sounds"},
++ {"play a crackling fire","play fireplace sounds"},{"play white noise sounds","play white noise"},
++ {"what is my focus time remaining","focus status"},{"carry on with the pomodoro","resume focus"},
++ {"which timers are active","list timers"},{"tell me my alarms","list alarms"},
++ {"tell me my reminders","list reminders"},{"check the forecast for tomorrow","weather tomorrow"},
++ {"what can you tell me about wikipedia","help with wikipedia"},
++ {"how do i ask for a conversion","help with math"},{"help me with the sd card","help with sd card"},
++ {"go back to the previous track","previous song"},{"go back to the last track","previous song"},
++ {"play that track again","restart song"},{"play this track again","restart song"},
++ {"put this track on repeat","repeat song"},{"put the current track on repeat","repeat song"},
++ {"show me what's in the queue","list queue"},{"what songs are queued up","list queue"},
++ {"stop looping the music","stop repeat"},{"stop repeating the playlist","stop repeat"},
++ {"begin the light-show","light show"},{"start the light-show","light show"},
++ {"read back my notes","list notes"},{"read my notes back","list notes"},
++ {"begin pomodoro mode","start focus mode"},{"start a pomodoro","start focus mode"},
++ {"how is my focus session going","focus status"},{"what is the status of my focus session","focus status"},
++ {"what is the date today","date"},{"what's today's date","date"},
++ {"what's tomorrow's forecast","weather tomorrow"},{"what is tomorrow's forecast","weather tomorrow"},
++ {"which milo devices are paired","list devices"},{"which milos are connected","list devices"},
++ {"check the matter status","matter status"},{"report the matter status","matter status"},
++ {"show available voice commands","list keywords"},{"show supported voice commands","list keywords"},
++ {"do a system check","run diagnostics"},{"run a system check","run diagnostics"},
++ {"get some tunes going","play music"},{"get the music going","play music"},
++ {"get my saved songs playing","play my music"},{"start my saved music","play my music"},
++ {"put playback on hold","pause music"},{"put the song on hold","pause music"},
++ {"unpause the music","resume music"},{"unpause the song","resume music"},
++ {"go forward one track","next song"},{"go forward one song","next song"},
++ {"go back a track","previous song"},{"go back one track","previous song"},
++ {"play this song from the beginning","restart song"},{"play this track from the beginning","restart song"},
++ {"keep playing this same song","repeat song"},{"keep repeating this track","repeat song"},
++ {"what's coming up in the music queue","list queue"},{"what songs are coming up","list queue"},
++ {"keep the queue looping","repeat queue"},{"keep the playlist looping","repeat queue"},
++ {"turn off repeat mode","stop repeat"},{"disable looping","stop repeat"},
++ {"how bright is it set","check brightness"},{"how bright is the led ring","check brightness"},
++ {"show the running countdowns","list timers"},{"show running countdowns","list timers"},
++ {"read out all my reminders","list reminders"},{"read out my reminders","list reminders"},
++ {"what alarms have i got set","list alarms"},{"which alarms have i set","list alarms"},
++ {"show the notes i've saved","list notes"},{"show the notes i saved","list notes"},
++ {"start a focus session","start focus mode"},{"begin a focus session","start focus mode"},
++ {"is focus mode running","focus status"},{"is my focus session running","focus status"},
++ {"give me the current time","time"},{"read me the current time","time"},
++ {"give me the forecast for tomorrow","weather tomorrow"},{"tell me the forecast for tomorrow","weather tomorrow"},
++ {"is the wireless network connected","wifi status"},{"check the wireless connection","wifi status"},
++ {"report smart home status","matter status"},{"show my smart home status","matter status"},
++ {"read the morning headlines","morning news"},{"give me the morning headlines","morning news"},
++ {"show me the command list","list keywords"},{"read me the command list","list keywords"}
++};
++inline View stripLead(View s){
++ for(int round=0;round<3;++round){
++  View longest;
++  for(auto f:lead)if(f.size()>longest.size()&&s.size()>f.size()&&s.substr(0,f.size())==f)longest=f;
++  if(longest.empty())break;
++  s.remove_prefix(longest.size());
++ }
++ return s;
++}
++inline View stripTail(View s){
++ View longest;
++ for(auto f:tail)if(f.size()>longest.size()&&s.size()>f.size()&&s.substr(s.size()-f.size())==f)longest=f;
++ s.remove_suffix(longest.size());
++ return s;
++}
++inline View exact(View s){
++ auto bare=stripTail(stripLead(s));
++ for(const auto &f:fixed)if(bare==f.heard)return f.canonical;
++ return {};
++}
++}
+--- a/main/guide.hpp
++++ b/main/guide.hpp
+@@ -68,7 +68,7 @@
+  case K::Connect:return "Hold both volume keys for three seconds. On the second Milo say join Milo Connect. Follow the pairing prompts. Try list devices, tell a named device a message, or start a timer on it.";
+  case K::Story:return "Try tell me a story about a green boat. I use a small offline language model. Say Okay Computer or tap Action to interrupt me.";
+  case K::Chat:return "Try how are you, tell me a joke, or brainstorm a robot name. I can make mistakes, especially in open conversation.";
+- case K::Help:return "My five Milo Apps are Notes, Milo Connect, Soundscapes, Morning News and Focus Mode. I can play music, find live genre stations, run Studio routines, set timers and reminders, remember facts, calculate, explain topics and link to other Milos. Triple-tap Action to open my private dashboard for settings and Matter. Double-tap Action to check for and install a Wi-Fi update. Try help with music, list apps, or matter status.";
++ case K::Help:return "My five Milo Apps are Notes, Milo Connect, Soundscapes, Morning News and Focus Mode. I can play music, find live genre stations, run Studio routines, set timers and reminders, remember facts, calculate, explain topics and link to other Milos. Triple-tap Action to open my private dashboard for settings and Matter. Double-tap Action to check for and install a Wi-Fi update. Try help with music, list apps, or matter status. If I hear playing music, I treat it as play music. When a misheard command could change something, I may ask you to confirm.";
+  case K::Card:return overview();
+  case K::Config:return "In the milo folder, config dot JSON holds startup settings for Wi-Fi, location, clock, lights and listening. I save volume, voice, mute and brightness in board memory.";
+  case K::Models:return "Oido V2 A transcribes your speech. A separate micro Wake Word detector listens for one chosen phrase. Native commands act first. The original Milo command layer helps with uncertain requests. A separate local Milo model answers device guide questions. This build uses no Tiny Talk model. Short stories are built in. "+string(steerReady()?"Steer makes my voice.":"Pico speaks my replies offline.");
+--- a/main/inference.cpp
++++ b/main/inference.cpp
+@@ -53,6 +53,7 @@
+ bool Engines::whole(const int16_t *pcm,int n,char *text,int length,
+                     tasr_poll_fn poll,void *user){
+   alternatives.clear();musicTurn.clear();
++  commandAlternatives.clear();commandTurn.clear();
+   if(!text || length<2)return false;
+   text[0]=0;
+   if(!pcm || n<320 || n>maxSamples || !encoder || !decoder ||
+@@ -74,16 +75,20 @@
+       if(begins(t,key))return true;
+     return false;
+   };
+-  if(play(s) && s.size()<156){
+-    musicTurn=s;
+-    for(int i=1;i<4;i++){
+-      float loss=0;
+-      char alt[192];
+-      if(!tasr_nemo_alternative(encoder,decoder,i,alt,sizeof alt,&loss) || !(loss>=0&&loss<6.0f))continue;
+-      string v=clean(alt);
+-      if(wake(v,cmd))v=cmd;
+-      if(play(v) && v!=s)alternatives.push_back(v);
+-    }
++  const bool music=play(s)&&s.size()<156;
++  const bool shortCommand=s.size()>=6&&s.size()<=75;
++  if(music)musicTurn=s;
++  if(shortCommand)commandTurn=s;
++  if(music||shortCommand)for(int i=1;i<4;i++){
++    float loss=0;
++    char alt[192];
++    if(!tasr_nemo_alternative(encoder,decoder,i,alt,sizeof alt,&loss) || !(loss>=0&&loss<6.0f))continue;
++    string v=clean(alt);
++    if(wake(v,cmd))v=cmd;
++    if(v==s)continue;
++    if(music&&play(v))alternatives.push_back(v);
++    if(shortCommand&&loss<=3.25f&&v.size()>=6&&v.size()<=75)
++      commandAlternatives.push_back(std::move(v));
+   }
+   return true;
+ }
+--- a/main/inference.hpp
++++ b/main/inference.hpp
+@@ -19,6 +19,8 @@
+   // Only final, matching music requests can consult alternate words.
+   string musicTurn;
+   vector<string> alternatives;
++  string commandTurn;
++  vector<string> commandAlternatives;
+   bool whole(const int16_t *pcm, int n, char *text, int length,
+              tasr_poll_fn poll=nullptr, void *user=nullptr);
+   const uint8_t *acoustic = nullptr, *language = nullptr;
+--- a/main/lexicon.hpp
++++ b/main/lexicon.hpp
+@@ -1,5 +1,6 @@
+ #pragma once
+ #include <string_view>
++#include "command_phrases.hpp"
+ namespace milo::lexicon {
+ using V=std::string_view;
+ enum class Group:unsigned char {Reminder,Alarm,Timer,Song,Playback,Queue,Show,Volume,Brightness,Wifi,Connect,Memory,Skill,Trivia,Routine,Clock,Date,Weather,Help,Diagnostics,Voice,Mic,Battery,Card,Lookup,Math};
+@@ -10,12 +11,12 @@
+ // No arguments are guessed: names, times, durations and titles stay with
+ // the specialized parsers. This table covers short commands and reports.
+ inline constexpr Row rows[]={
+- {G::Reminder,"reminder|reminders","list reminders","list|show|read|check|what are",P::Read},
++ {G::Reminder,"reminder|reminders","list reminders","list|show|read|check|review|tell me|give me|what are",P::Read},
+  {G::Reminder,"reminder|reminders","help with reminders","help|set|add|make|create|edit|cancel",P::Read},
+- {G::Alarm,"alarm|alarms","list alarms","list|show|read|check|what are",P::Read},
+- {G::Alarm,"alarm|alarms","stop alarm","stop|dismiss|silence",P::Ask},
++ {G::Alarm,"alarm|alarms","list alarms","list|show|read|check|review|tell me|give me|what are",P::Read},
++ {G::Alarm,"alarm|alarms","stop alarm","stop|dismiss|silence|end|quiet",P::Ask},
+  {G::Alarm,"alarm|alarms","help with alarms","help|set|add|make|create|cancel",P::Read},
+- {G::Timer,"timer|timers|countdown|countdowns","list timers","list|show|check|read|what are",P::Read},
++ {G::Timer,"timer|timers|countdown|countdowns","list timers","list|show|check|read|review|tell me|give me|what are",P::Read},
+  {G::Timer,"timer|timers|countdown|countdowns","set a timer","set|start|create|add",P::Read},
+  {G::Timer,"timer|countdown","help with timers","help",P::Read},
+  {G::Song,"songs|tracks|music library","list songs","list|show|read|browse",P::Read},
+@@ -24,6 +25,7 @@
+  {G::Song,"song|track","previous song","previous|last",P::Ask},
+  {G::Song,"song|track","restart song","restart|replay",P::Ask},
+  {G::Song,"song|track","repeat song","repeat|loop",P::Ask},
++ {G::Playback,"music|tunes|some music","play music","play|playing|playin|start|put on|turn on",P::Ask},
+  {G::Playback,"music|playback|song","pause music","pause|hold",P::Ask},
+  {G::Playback,"music|playback","resume music","resume|unpause|continue",P::Ask},
+  {G::Playback,"music|playback|song","stop music","stop|end",P::Ask},
+@@ -33,11 +35,17 @@
+  {G::Queue,"queue|music queue","shuffle queue","shuffle|mix",P::Ask},
+  {G::Queue,"queue|music queue|playlist|songs|tracks","repeat queue","repeat|loop",P::Ask},
+  {G::Song,"repeat|loop|looping|repeating","stop repeat","stop|turn off|disable|cancel",P::Ask},
++ {G::Playback,"song|track","now playing","identify|what is this|what is the current",P::Read},
++ {G::Playback,"song position|track position","track position","|read|show|check",P::Read},
++ {G::Playback,"repeat status|loop status","repeat status","|check|report|show",P::Read},
++ {G::Queue,"shuffle|shuffling","shuffle off","stop|turn off|disable",P::Ask},
++ {G::Song,"songs|tracks","count songs","count|how many",P::Read},
++ {G::Song,"songs|tracks","more songs","more|show more|list more",P::Read},
+  {G::Show,"light show|lightshow","light show","|start|run|begin|show",P::Ask},
+  {G::Show,"light show|lightshow","stop light show","stop|end|cancel|turn off",P::Ask},
+  {G::Show,"light show|lightshow","help with light show","help|explain",P::Read},
+- {G::Volume,"volume|music volume","check volume","check|show|report|what is",P::Read},
+- {G::Brightness,"brightness","check brightness","check|show|report|what is",P::Read},
++ {G::Volume,"volume|music volume","check volume","check|show|report|tell me|read|what is",P::Read},
++ {G::Brightness,"brightness","check brightness","check|show|report|tell me|read|what is",P::Read},
+  {G::Connect,"matter|smart home","matter status","status|check|help",P::Read},
+  {G::Connect,"smart home dashboard|matter dashboard","open smart home dashboard","open|show",P::Ask},
+  {G::Connect,"matter pairing","start matter pairing","start|open",P::Ask},
+@@ -49,8 +57,8 @@
+  {G::Connect,"milo connect","join milo connect","join",P::Ask},
+  {G::Memory,"memory|memories|saved memories","list memories","list|show|read|check",P::Read},
+ 
+- {G::Skill,"skills|apps|milo apps","list apps","list|show|read|check|what are",P::Read},
+- {G::Skill,"notes|my notes","list notes","list|show|read|check|what are",P::Read},
++ {G::Skill,"skills|apps|milo apps","list apps","list|show|read|check|review|tell me|give me|what are",P::Read},
++ {G::Skill,"notes|my notes","list notes","list|show|read|check|review|tell me|give me|what are",P::Read},
+  {G::Skill,"focus mode|focus|pomodoro","focus status","check|status|show",P::Read},
+  {G::Skill,"focus mode|focus|pomodoro","start focus mode","start|begin",P::Ask},
+  {G::Skill,"focus mode|focus|pomodoro","stop focus","stop|cancel|end",P::Ask},
+@@ -78,6 +86,7 @@
+ struct Parts{V verb,noun;};
+ inline int oneEdit(V a,V b){
+  if(a==b)return 12;
++ if(a=="paws" && b=="pause")return 7; // anchored ASR homophone
+  if(a.empty()||b.empty()||std::min(a.size(),b.size())<3||a.size()>b.size()+1||b.size()>a.size()+1)return 0;
+  if(a.find(' ')!=V::npos||b.find(' ')!=V::npos)return 0;
+  size_t i=0;
+@@ -95,6 +104,20 @@
+  if(space==V::npos)return oneEdit(heard,expected);
+  auto at=heard.find(' ');
+  if(at==V::npos)return 0;
++ if(expected.find(' ',space+1)!=V::npos || heard.find(' ',at+1)!=V::npos){
++   unsigned matched=0,edited=0,words=0;int score=12;
++   while(!heard.empty()&&!expected.empty()){
++     auto a=heard.find(' '),b=expected.find(' ');
++     auto l=heard.substr(0,a),r=expected.substr(0,b);
++     int q=oneEdit(l,r);
++     if(!q || ++words>5)return 0;
++     if(q==12)++matched;else if(++edited>1)return 0;
++     score=std::min(score,q);
++     if(a==V::npos||b==V::npos)return a==b && matched>=2?score:0;
++     heard.remove_prefix(a+1);expected.remove_prefix(b+1);
++   }
++   return 0;
++ }
+  int a=oneEdit(heard.substr(0,at),expected.substr(0,space));
+  int b=oneEdit(heard.substr(at+1),expected.substr(space+1));
+  if(!a&&b==12){
+@@ -118,7 +141,8 @@
+ }
+ struct Guess {const Row *row{}; bool uncertain=false;};
+ inline Guess find(V input){
+- if(input.empty()||input.size()>52)return {};
++ input=command_phrases::stripTail(command_phrases::stripLead(input));
++ if(input.empty()||input.size()>66)return {};
+  for(char c:input)if((c<'a'||c>'z')&&c!=' '&&c!='-')return {};
+  // Treat these as statements or scoped requests, not new actions.
+  for(const auto w:{"not","no","never","dont","or","and","instead","if","said","saying","about","really","myself","without","please"})
+@@ -152,12 +176,231 @@
+  if(!best||high-next<3)return {};
+  return {best,high<36};
+ }
++// Compare complete alias phrases as a last resort. Different word counts,
++ // weaker matches, and competing intents stay unresolved.
++struct PhraseGuess {V canonical{};P policy=P::Read;};
++inline P phrasePolicy(V canonical){
++ for(auto read:{"now playing","what is playing","what song is playing","track position","song position","list queue",
++     "repeat status","check volume","check brightness","wifi status","list devices","date","time",
++     "list notes","list memories","focus status","weather today","weather tomorrow","weather yesterday",
++     "list timers","list reminders","list alarms","list apps","list keywords","matter status"})
++   if(canonical==read)return P::Read;
++ return P::Ask;
++}
++inline bool eligiblePhrase(V candidate){
++ // No command execution by guessing protected control, deletion or
++ // pairing phrases. Exact aliases still use the existing handlers.
++ for(auto action:{"play music","play my music","pause music","resume music","stop music","next song","previous song",
++  "restart song","repeat song","repeat queue","stop repeat","shuffle off","start light show","stop light show",
++  "pause focus","resume focus","stop focus"})
++   if(candidate==action)return true;
++ return phrasePolicy(candidate)==P::Read;
++}
++inline int phraseRank(V heard,V sample){
++ unsigned words=0,changed=0,anchors=0;int score=0;
++ for(;;){
++   auto i=heard.find(' '),j=sample.find(' ');
++   const auto a=heard.substr(0,i),b=sample.substr(0,j);
++   if(a.empty()||b.empty()||++words>10)return 0;
++   const auto q=oneEdit(a,b);
++   if(!q)return 0;
++   if(q==12){if(b.size()>=3)++anchors;}else if(++changed>1)return 0;
++   score+=q;
++   if(i==V::npos||j==V::npos)break;
++   heard.remove_prefix(i+1);sample.remove_prefix(j+1);
++   if(heard.empty()||sample.empty())return 0;
++ }
++ if(heard.find(' ')!=V::npos||sample.find(' ')!=V::npos||!anchors||words<2)return 0;
++ return score;
++}
++inline PhraseGuess closest(V input){
++ input=command_phrases::stripTail(command_phrases::stripLead(input));
++ if(input.size()<7||input.size()>75)return {};
++ const string s(input);
++ if(spoken::any(s,{"not","no","don't","dont","never","or","and","if","said","instead","without","on my","on the"}) ||
++    spoken::starts(s,{"i","we","you","they","he","she","tell me how","are you","should","why","what happens"}))return {};
++ V best{};int score=0,second=0;
++ for(auto &f:command_phrases::fixed){
++   const int rank=phraseRank(input,f.heard);
++   if(!rank)continue;
++   if(rank>score){
++     if(best!=f.canonical)second=score;
++     best=f.canonical;score=rank;
++   }else if(best!=f.canonical)second=std::max(second,rank);
++ }
++ // Include even ineligible contenders in the margin, so a protected
++ // command cannot be mistaken for a nearby allowed command.
++ if(score<19||score-second<4||!eligiblePhrase(best))return {};
++ return {best,phrasePolicy(best)};
++}
++// Compositional matching: recognize roles, not just memorized sentences.
++// These closed vocabularies deliberately exclude names, free text, numbers,
++// quoted requests, qualifiers, and conjunctions.
++inline bool vocabulary(V s,V words) {
++ unsigned n=0;
++ for(;;){
++   auto i=s.find(' '); auto w=s.substr(0,i);
++   if(w.empty()||++n>13||!choices(w,words,false))return false;
++   if(i==V::npos)return true;
++   s.remove_prefix(i+1);
++ }
++}
++inline V semantic(V input){
++ input=command_phrases::stripTail(command_phrases::stripLead(input));
++ if(input.size()<6||input.size()>84)return {};
++ const string s(input);
++ if(spoken::any(s,{"not","no","don't","dont","never","said","saying","if","or","then","by","instead","without","would","should"}) ||
++    (spoken::has(s,"and")&&(!spoken::has(s,"over and over")||
++       (" "+s+" ").find(" and ")!=(" "+s+" ").rfind(" and "))) ||
++    spoken::starts(s,{"i","we","he","she","they","why","how do i","what happens","did you"}))return {};
++ const bool query=spoken::starts(s,{"list","read","show","check","which","what","what's","tell me","give me","let me see","let me know","is","are","how bright","how loud"});
++ if(!query && vocabulary(input,"put|pause|paused|song|track|playback|music|on|for|a|the|moment|second|minute|pick|up|where|left|off|back|to|start|of|this|previous|before|one|over|again|every|repeat|keep|playing|it|same|resume|continue|skip|next|play|some|tunes|bit|something|and")){
++   if(spoken::starts(s,{"put"})&&spoken::has(s,"pause")&&spoken::any(s,{"song","track","music","playback"}))return "pause music";
++   if(spoken::starts(s,{"pick up","resume","continue"})&&spoken::any(s,{"music","playback","song","track"})&&spoken::has(s,"left off"))return "resume music";
++   if(spoken::starts(s,{"back to the start","start this track over","start this song over"})&&spoken::any(s,{"song","track"}))return "restart song";
++   if(spoken::starts(s,{"skip this","skip the"})&&spoken::any(s,{"song","track"}))return "next song";
++   if(spoken::starts(s,{"keep"})&&spoken::has(s,"playing")&&spoken::has(s,"over and over")&&spoken::any(s,{"song","track"}))return "repeat song";
++   if(spoken::starts(s,{"put on"})&&spoken::any(s,{"tunes","music","something"})&&!spoken::any(s,{"previous","next","pause","off"}))return "play music";
++ }
++ if(query && vocabulary(input,"list|read|show|check|which|what|what's|tell|give|let|see|is|are|how|me|my|your|our|you|i|i've|the|a|an|all|of|to|it|set|do|have|got|current|on|now|today|today's|tomorrow|tomorrow's|will|be|like|for|left|available|running|active|going|saved|paired|connected|supposed|know|coming|tracks|up|upcoming|out|controller|networking|wireless|network|wi|fi|wifi|device|devices|milo|timers|countdown|countdowns|timer|alarms|reminders|alarm|notes|memories|apps|keywords|commands|command|use|status|matter|smart|home|ready|focus|mode|session|time|date|day|weather|forecast|temperature|brightness|bright|light|lights|volume|level|loud|battery|morning|morning's|news|headlines|music|library|queue")){
++   unsigned seen=0;V out;
++   auto mark=[&](bool hit,V action){if(hit){++seen;out=action;}};
++   mark(spoken::any(s,{"timers","timer","countdowns","countdown"}),"list timers");
++   mark(spoken::any(s,{"alarms","alarm"}),"list alarms");
++   mark(spoken::has(s,"reminders"),"list reminders");
++   mark(spoken::has(s,"notes"),"list notes");
++   mark(spoken::has(s,"memories"),"list memories");
++   mark(spoken::has(s,"apps"),"list apps");
++   mark(spoken::any(s,{"commands","command","keywords"}),"list keywords");
++   const bool matter=spoken::any(s,{"matter","smart home"});
++   mark(matter,"matter status");
++   mark(spoken::has(s,"devices")&&!matter,"list devices");
++   mark(spoken::any(s,{"wifi","wi fi","network","wireless"})&&!matter,"wifi status");
++   mark(spoken::has(s,"focus"),"focus status");
++   mark(spoken::has(s,"time")&&!spoken::any(s,{"timer","timers","countdown","countdowns","focus"}),"time");
++   mark(spoken::any(s,{"date","day"}),"date");
++   mark(spoken::any(s,{"weather","forecast","temperature"}),spoken::has(s,"tomorrow")?"weather tomorrow":"weather today");
++   mark(spoken::any(s,{"brightness","bright"}),"check brightness");
++   mark(spoken::any(s,{"volume","loud"}),"check volume");
++   mark(spoken::has(s,"battery"),"battery level");
++   mark(spoken::any(s,{"morning","headlines","news"}),"morning news");
++   mark(spoken::has(s,"library")&&!spoken::has(s,"queue"),"list songs");
++   mark(spoken::has(s,"queue") || (spoken::has(s,"tracks") && spoken::has(s,"coming up")),"list queue");
++   if(seen==1)return out;
++ }
++ if(!query && vocabulary(input,"play|playing|listen|listening|hear|put|start|continue|resume|unpause|carry|stop|end|pause|hold|loop|repeat|repeating|restart|over|back|go|forward|last|previous|next|skip|keep|something|some|same|what|i'm|i|am|that's|you|played|before|on|off|the|a|one|this|that|now|to|from|my|card|saved|entire|whole|queue|current|in|song|songs|track|music|tunes|playback|radio|what's|again|let's|lets")){
++   const bool media=spoken::any(s,{"music","playback","track","song","queue","playing","listening","tunes","songs"});
++   if(!media&&!spoken::starts(s,{"put something on","let's hear the next one"}))return {};
++   if(spoken::starts(s,{"pause","put playback on hold"}))return "pause music";
++   if(spoken::starts(s,{"resume","continue","unpause","carry on"}))return "resume music";
++   if(spoken::starts(s,{"stop","end"}))return spoken::any(s,{"repeat","repeating","loop"})?"stop repeat":"stop music";
++   if(spoken::starts(s,{"skip","go","let's hear","lets hear"})&&spoken::any(s,{"next","forward"}))return "next song";
++   if(spoken::starts(s,{"go","skip"})&&spoken::any(s,{"last","back","previous"}))return "previous song";
++   if(spoken::starts(s,{"restart","start","play"})&&spoken::any(s,{"over","again"})&&!spoken::any(s,{"next","last","previous"}))return "restart song";
++   if(spoken::starts(s,{"play","repeat","loop","keep"})&&spoken::any(s,{"repeat","loop","repeating","same"}))return spoken::has(s,"queue")?"repeat queue":"repeat song";
++   if(spoken::starts(s,{"play","start","put something on","listen to"}) && !spoken::any(s,{"next","last","previous","radio","stop","pause","queue","follow","again","over","what"})){
++     if(spoken::any(s,{"card","saved"})||spoken::has(s,"my music"))return "play my music";
++     if(spoken::any(s,{"music","tunes"}) || spoken::starts(s,{"put something on"}))return "play music";
++     // Preserve exact named/unspecified-song routing; it asks for a title.
++   }
++ }
++ return {};
++}
++// A tiny closed phonetic repair layer, used only after ordinary routing.
++ // These are ASR forms of command keywords, not guesses at payload words.
++inline PhraseGuess phoneticIntent(V input){
++ input=command_phrases::stripTail(command_phrases::stripLead(input));
++ if(input.size()<7||input.size()>72)return {};
++ const string original(input);
++ if(spoken::sensitive(original) || spoken::any(original,{"no","not","never","don't","dont","or","and","if","then","said","by","from","device","pair","update","install","delete","forget","remind","reminder","alarm"}) ||
++    spoken::starts(original,{"i","we","he","she","they","why","did","should","what happens"}))return {};
++ struct Word {V heard,command;};
++ static constexpr Word words[]={{"chek","check"},{"chick","check"},{"shwo","show"},{"shoh","show"},
++   {"wolume","volume"},{"volyum","volume"},{"whether","weather"},{"vollume","volume"},{"valuem","volume"},
++   {"muzik","music"},{"musick","music"},{"myuzic","music"},{"moosic","music"},
++   {"paws","pause"},{"pawz","pause"},{"paus","pause"},{"rezume","resume"},{"resoom","resume"},
++   {"stahp","stop"},{"stopp","stop"},{"stap","stop"},{"pley","play"},{"plai","play"},
++   {"lyte","light"},{"lite","light"},{"sho","show"},{"lite-show","light-show"},
++   {"kwu","queue"},{"cue","queue"},{"brytness","brightness"},{"brite","bright"}};
++ string normalized;
++ unsigned edits=0;
++ while(!input.empty()){
++   auto i=input.find(' ');V token=input.substr(0,i);
++   if(token=="wye"||token=="why"||token=="wai"||token=="wi"){
++     if(i!=V::npos){
++       const auto second=input.find(' ',i+1);
++       auto form=input.substr(i+1,second==V::npos?V::npos:second-i-1);
++       if(form=="fi"||form=="fie"||form=="fai"){token="wifi";i=second;++edits;}
++     }
++   }
++   if(token=="re" && i!=V::npos){
++     const auto second=input.find(' ',i+1);
++     const auto form=input.substr(i+1,second==V::npos?V::npos:second-i-1);
++     if(form=="minders"){token="reminders";i=second;++edits;}
++   }
++   for(const auto &w:words)if(token==w.heard){token=w.command;++edits;break;}
++   if(edits>2)return {};
++   if(!normalized.empty())normalized+=' ';
++   normalized+=token;
++   if(i==V::npos)break;
++   input.remove_prefix(i+1);
++ }
++ if(!edits)return {};
++ V action=command_phrases::exact(normalized);
++ if(action.empty())action=semantic(normalized);
++ if(action.empty())if(auto row=find(normalized);row.row&&!row.uncertain)action=row.row->canonical;
++ if(!eligiblePhrase(action))return {};
++ return {action,phrasePolicy(action)};
++}
++// Use only close, final alternatives from this activated turn. Never read
++// a slot (duration, title, recipient, device or numeric level) from a beam
++// alternative. A different plausible action suppresses the proposal.
++inline bool beamRelated(V a,V b){
++ if(phraseRank(a,b))return true;
++ unsigned matches=0,edits=0;
++ for(;;){
++   auto x=a.find(' '),y=b.find(' ');
++   auto l=a.substr(0,x),r=b.substr(0,y);
++   if(l.empty()||r.empty())return false;
++   int fit=oneEdit(l,r);
++   if(!fit)return false;
++   if(fit==12){if(r.size()>=3)++matches;}else if(++edits>2)return false;
++   if(x==V::npos||y==V::npos)return x==y && matches>=2;
++   a.remove_prefix(x+1);b.remove_prefix(y+1);
++ }
++}
++inline PhraseGuess fromBeams(V primary,const vector<string> &alternatives){
++ auto block=[](V words){
++   if(words.size()<6||words.size()>75)return true;
++   const string s(words);
++   if(spoken::sensitive(s) || spoken::any(s,{"not","no","never","don't","dont","or","and","instead",
++      "without","if","then","said","password","delete","remove","forget","update","install","pair","pairing","device","alarm","reminder","timer","countdown"}) ||
++      spoken::starts(s,{"i","we","he","she","they","why","how do i","did","is","are","should","what happens"}))return true;
++   return s.find_first_of("0123456789%")!=string::npos;
++ };
++ primary=command_phrases::stripTail(command_phrases::stripLead(primary));
++ if(block(primary))return {};
++ V selected;
++ for(const auto &v:alternatives){
++   auto alt=command_phrases::stripTail(command_phrases::stripLead(v));
++   if(block(alt))return {}; // a contradictory/protected interpretation
++   auto canonical=command_phrases::exact(alt);
++   if(canonical.empty())canonical=semantic(alt);
++   if(canonical.empty())continue;
++   if(!eligiblePhrase(canonical))return {};
++   if(!beamRelated(primary,alt) && !beamRelated(primary,canonical))continue;
++   if(!selected.empty() && selected!=canonical)return {};
++   selected=canonical;
++ }
++ return selected.empty()?PhraseGuess{}:PhraseGuess{selected,phrasePolicy(selected)};
++}
+ // Prefix slot patterns for actions with arguments. The tail is never
+ // edited, and a possibly mutating guess requires a separate explicit yes.
+ struct Pattern {const char *prefix;P policy;};
+ inline constexpr Pattern patterns[]={
+  {"remind me to ",P::Ask},{"set a reminder at ",P::Ask},{"set a reminder for ",P::Ask},
+  {"set an alarm for ",P::Ask},{"set an alarm at ",P::Ask},{"cancel reminder ",P::Ask},{"cancel alarm ",P::Ask},
++ {"seek to ",P::Ask},{"skip forward ",P::Ask},{"rewind ",P::Ask},
+  {"set a timer for ",P::Ask},{"cancel timer ",P::Ask},{"pause timer ",P::Ask},{"resume timer ",P::Ask},
+  {"remember that ",P::Ask},{"recall ",P::Read},{"forget ",P::Ask},{"change memory ",P::Ask},
+  {"set volume to ",P::Ask},{"set brightness to ",P::Ask},{"calculate ",P::Read},{"convert ",P::Read},
+--- a/main/route.cpp
++++ b/main/route.cpp
+@@ -219,7 +219,7 @@
+     for(auto v:near)if(w[i]==v){repaired=true;return true;}
+     return false;
+   };
+-  if(!slot(0,{"set","start","make","begin","create"},{"het","get","said","sat","zet","stert"}))return "";
++  if(!slot(0,{"set","start","make","begin","create"},{"het","get","said","sat","zet","stert","seet"}))return "";
+   size_t i=1;
+   if(w[i]=="me")++i;
+   if(i<w.size()&&(w[i]=="a"||w[i]=="the"||w[i]=="my"))++i;
+@@ -251,6 +251,25 @@
+     if(begins(s,lead)){s=trim(s.substr(strlen(lead)));break;}
+   for(auto end:{" starting now"," right now"," now"," please"," for me"})
+     if(ends(s,end)){s=trim(s.substr(0,s.size()-strlen(end)));break;}
++  // “Start a ten minute countdown” fills the same intent/target/duration
++  // slots as “start a timer for ten minutes”. Only accept a complete span.
++  for(auto lead:{"start ","set ","begin ","create ","make "})if(begins(s,lead)){
++    auto body=trim(s.substr(strlen(lead)));
++    for(auto article:{"a ","an ","my ","the "})if(begins(body,article)){body=trim(body.substr(strlen(article)));break;}
++    for(auto noun:{" timer"," countdown"})if(ends(body,noun)){
++      auto span=spanOnly(trim(body.substr(0,body.size()-strlen(noun))));
++      if(!span.empty()){oledStage("Timer");return startTracked("start a timer for "+span);}
++    }
++    const auto sep=body.rfind(' ');
++    if(sep!=string::npos){
++      auto target=body.substr(sep+1);
++      if((target=="timmer"||target=="tymer"||target=="tiner"||target=="simer")){
++        auto span=spanOnly(trim(body.substr(0,sep)));
++        if(!span.empty())return timerCheck(span,true);
++      }
++    }
++    break;
++  }
+   bool exact=false;string val;
+   for(auto lead:{"start counting down from ","start counting down ","count down from ","count down ","countdown from "})
+     if(begins(s,lead)){val=s.substr(strlen(lead));exact=true;break;}
+@@ -788,6 +807,11 @@
+     return "";
+   if(reminderUndoPhrase(s) && (until(reminderUndoEnd)||s!="cancel that"))return undoRecentReminder();
+   reminderUndoEnd=0; // A different command breaks immediate-reply context.
++  const string commandPrimary=s;
++  vector<string> decodedAlternatives;
++  if(s==engines.commandTurn)decodedAlternatives.swap(engines.commandAlternatives);
++  else engines.commandAlternatives.clear();
++  engines.commandTurn.clear();
+   MusicWords sameTurn(s);
+   replayWindow=false;
+   if(musicPending()){
+@@ -955,6 +979,9 @@
+     return "I'm Milo Speak. My device name is " + cfg.name + ".";
+   if (s == "thank you" || s == "thanks")
+     return "You're welcome!";
++  // Prefer a complete recognized phrase before generic politeness stripping,
++  // which otherwise consumes the first part of a longer grammar frame.
++  if(auto canonical=command_phrases::exact(s);!canonical.empty())s=string(canonical);
+   for(auto prefix:{"can you tell me ","please explain to me ","could you tell me "})
+     if(begins(s,prefix)){s=s.substr(strlen(prefix));break;}
+   for(int round=0;round<3;round++)for(auto prefix:{"please ","can you ","could you ","would you ","will you ","would you mind ","could you kindly ","kindly ","go ahead and "})
+@@ -964,6 +991,20 @@
+     s="what is "+s.substr(8);
+   if(begins(s,"whats "))s="what is "+s.substr(6);
+   s=spoken::command(s);
++  // Explicit semantic aliases match the whole utterance, never a payload.
++  if(auto canonical=command_phrases::exact(s);!canonical.empty())s=string(canonical);
++  else if(auto canonical=lexicon::semantic(s);!canonical.empty())s=string(canonical);
++  if(begins(s,"put on a timer for ") && !spoken::any(s,{"on the","on my","with","or","and then"}))
++    s="set a timer for "+s.substr(strlen("put on a timer for "));
++  // Split ASR forms of “timer” may use the exact, separately parsed
++  // duration; never repair the duration or act without an explicit yes.
++  if(!spoken::any(s,{"on","with","to","or","and then","if","without"})){
++    for(auto prefix:{"set a thyme err for ","start a thyme err for ","set a time er for ","set a tie mer for "}){
++      if(!begins(s,prefix))continue;
++      const auto span=spanOnly(s.substr(strlen(prefix)));
++      if(!span.empty())return timerCheck(span,true);
++    }
++  }
+   if(spoken::starts(s,{"how do i","how can i","how to","how should i","how do you"}) &&
+      spoken::any(s,{"replace","change","swap","put in","install"}) &&
+      spoken::any(s,{"battery","batteries"}) && spoken::any(s,{"remote","remote control"})){
+@@ -974,7 +1015,7 @@
+   if(auto app=skill(s);!app.empty())return app;
+   if(s=="list controls for music"||s=="show controls for music")s="music controls";
+   if(s=="list keywords")
+-    return "Try list reminders, list timers, list songs, music controls, light show, check volume, Wi-Fi status, list devices, list memories, or list apps.";
++    return "Try list reminders, list timers, play music, list songs, music controls, light show, check volume, Wi-Fi status, list devices, list memories, or list apps. You can also say playing music. I may ask you to confirm a command if I misheard part of it.";
+   if(spoken::starts(s,{"remind me","set a reminder","set reminder"})){
+     oledStage("Reminder");
+     return rememberNewNote(s);
+@@ -1072,7 +1113,8 @@
+     using G=lexicon::Group;
+     if(k.row->policy==lexicon::P::Ask && k.uncertain){
+       const auto g=k.row->group;
+-      const bool track=g==G::Show||g==G::Playback||g==G::Queue||g==G::Song;
++      const bool track=(g==G::Playback||g==G::Queue||g==G::Song) &&
++                       string(k.row->canonical)!="play music";
+       const bool upload=string(k.row->canonical)=="upload songs";
+       if(track && !upload && (!musicHeld||trackPos>=playlist.size()))
+         return "Did you mean "+string(k.row->canonical)+"? Start a song first.";
+@@ -1095,13 +1137,18 @@
+     auto w=s.substr(0,sep);
+     if(w!="play" && w!="lay" && w!="playe" && w!="played" &&
+        (begins(w,"pl") || begins(w,"pay")) && w.size()>=3 && w.size()<=6 &&
+-       (guesses::similarity(w,"play")>=75 || w=="plae" || w=="paly")){
++       (guesses::similarity(w,"play")>=75 || w=="plae" || w=="paly") &&
++       lexicon::closest(s).canonical.empty()){
+       auto candidate=trim(s.substr(sep+1));spoken::stripLocation(candidate);
+       auto match=matchSkill(candidate);
+       if(match.score>=86 && match.gap>=8)return proposeSkill(match);
+       return musicRequest("play song "+candidate+" offline");
+     }
+   }
++  // An anchored song + artist request can start with ASR “playing”;
++  // leave an unqualified fragment or statement for ordinary handling.
++  if(begins(s,"playing ") && s.find(" by ",8)!=string::npos && !spoken::negative(s)
++      && !spoken::any(s,{"and then","or","if","said"}))s="play "+s.substr(8);
+   // Normalize only the leading verb. Preserve the artist and title.
+   s=playbackPhrase(s);
+   if(s=="play")return "Say play followed by a song or kind of music.";
+@@ -1159,6 +1206,12 @@
+       return "Volume is "+to_string(volume.load())+" percent.";
+     }
+     if(level.kind==levels::Invalid){
++      // A read-only interpretation of a failed level parse never sets a value.
++      if(!decodedAlternatives.empty()){
++        auto report=lexicon::fromBeams(commandPrimary,decodedAlternatives);
++        if(report.canonical=="check volume" && report.policy==lexicon::P::Read)
++          return "Volume is "+to_string(volume.load())+" percent.";
++      }
+       auto proposal=proposeLevel(s);
+       if(!proposal.empty())return proposal;
+       oledStage("Volume unchanged");
+@@ -1300,13 +1353,32 @@
+   if(auto arg=lexicon::arguments(s);arg.pattern){
+     auto cmd=string(arg.pattern->prefix)+s.substr(arg.tail);
+     if(arg.pattern->policy==lexicon::P::Read)return route(cmd,true);
+-    keywordCommand=cmd;keywordNeedsTrack=false;keywordEnd=ms()+24000;follow=true;
++    const bool seeking=begins(cmd,"seek to ")||begins(cmd,"skip forward ")||begins(cmd,"rewind ");
++    if(seeking && (!musicHeld||trackPos>=playlist.size()))return "Start a song first.";
++    keywordNeedsTrack=seeking;keywordTrack=seeking?playlist[trackPos].id:"";
++    keywordCommand=cmd;keywordEnd=ms()+24000;follow=true;
+     oledStage("Confirm command");
+     const string display=begins(cmd,"remind me to ")? "set a reminder to "+cmd.substr(13):
+                          begins(cmd,"remember that ")? "save a memory: "+cmd.substr(14):cmd;
+     return "Did you mean "+display+"? Say yes or no.";
+   }
+   // Every exact native command has priority over recovery.
++  auto phrase=lexicon::closest(s);
++  if(phrase.canonical.empty())phrase=lexicon::phoneticIntent(s);
++  if(phrase.canonical.empty() && !decodedAlternatives.empty())
++    phrase=lexicon::fromBeams(commandPrimary,decodedAlternatives);
++  if(!phrase.canonical.empty() && phrase.canonical!=s){
++    const string cmd(phrase.canonical);
++    if(phrase.policy==lexicon::P::Read)return route(cmd,true);
++    const bool playback=cmd!="play music" && cmd!="play my music" &&
++       spoken::any(cmd,{"music","song","queue","repeat","shuffle"});
++    if(playback && (!musicHeld||trackPos>=playlist.size()))
++      return "Did you mean "+cmd+"? Start a song first.";
++    keywordNeedsTrack=playback;keywordTrack=playback?playlist[trackPos].id:"";
++    keywordCommand=cmd;keywordEnd=ms()+24000;follow=true;
++    oledStage("Confirm command");
++    return "Did you mean "+cmd+"? Say yes or no.";
++  }
+   auto recovered=recoverIntent(s);
+   if(!recovered.empty())return recovered;
+   if ((s!="what is weather" && s!="what is temperature" && localForecast(s)) ||
+--- a/main/volume_command.hpp
++++ b/main/volume_command.hpp
+@@ -42,11 +42,13 @@
+   string amount;
+   bool endNumber=false,pct=false,up=false,down=false,by=false,to=false;
+   int extras=0;
++  bool seenKeyword=false;
+   for(size_t i=0;i<s.size();){
+     auto j=s.find(' ',i);
+     if(j==string::npos)j=s.size();
+     auto w=s.substr(i,j-i); i=j+1;
+     if(w.empty())continue;
++    if(w=="volume")seenKeyword=true;
+     if(w=="per" && i<s.size() && s.compare(i,4,"cent")==0 && (i+4==s.size()||s[i+4]==' ')){
+       i+=5;w="percent";
+     }
+@@ -85,7 +87,7 @@
+             w!="back"&&w!="about"&&w!="kindly"){
+        // One misheard verb is fine. Unknown words after the number are
+        // often units or unrelated requests, so don't act on them.
+-       if(endNumber||++extras>2)return {Invalid};
++       if(seenKeyword||endNumber||++extras>1)return {Invalid};
+     }
+   }
+   if((up&&down)||(by&&to)||(!up&&!down&&by))return {Invalid};
+--- /dev/null
++++ b/tests/command_lookup133.cpp
+@@ -0,0 +1,68 @@
++#include "spoken.hpp"
++#include "lexicon.hpp"
++#include <cassert>
++#include <cstdio>
++#include <set>
++
++bool milo::begins(const string &s,const string &p){return s.compare(0,p.size(),p)==0;}
++using namespace milo;
++int main(){
++ using namespace lexicon;
++ using command_phrases::exact;
++ for(const char *s:{"playing music","could you please playing music for me please","put some music on","playing some music","put on some tunes"}){
++  assert(exact(s)=="play music");
++ }
++ for(const char *s:{"are you playing music","i was playing music yesterday","don't start playing music","playing music or radio","playing musically","what happens if i clear the queue","do not stop music","pair code 123465","turn off the stove","play a song called playing music"}){
++  assert(exact(s).empty());assert(!find(s).row);
++ }
++ struct Expect{const char *heard,*canonical;bool confirm;};
++ for(auto e:{Expect{"could you shwo my remidners for me","list reminders",false},
++            Expect{"lost show","light show",true},Expect{"plaay musci","play music",true},
++            Expect{"wich alarms",nullptr,false},
++            Expect{"check the music volmue","check volume",false}}){
++  const auto got=find(e.heard);
++  if(!e.canonical){assert(!got.row);continue;}
++  if(!got.row)std::fprintf(stderr,"No match: %s\n",e.heard);
++  assert(got.row && V(got.row->canonical)==e.canonical);
++  assert((got.uncertain && got.row->policy==P::Ask)==e.confirm);
++ }
++ for(auto s:{"set a tiner for eleven minutes","lookup solar wind","set volmue to 47 percent","remnid me to open my Lilac Box"}){
++  const auto a=arguments(s);
++  assert(a.pattern&&a.tail>0);
++  assert(s[a.tail-1]==' '); // argument stays at original byte boundary
++ }
++ assert(semantic("play the song").empty());
++ assert(semantic("show which timers are running")=="list timers");
++ assert(closest("paly some music").canonical=="play music");
++ assert(closest("paly some music").policy==P::Ask);
++ assert(closest("whta timers are running").canonical=="list timers");
++ assert(closest("whta timers are running").policy==P::Read);
++ assert(closest("turn the microphon back on").canonical.empty());
++ for(const char *s:{"do not paly some music","are you palying music","factory rest","trun off bedrom light","i was palying music earlier","paly some music or radio","this track is playing"}){
++   assert(closest(s).canonical.empty());
++ }
++ assert(fromBeams("shwo the currant volume",{"show the current volume"}).canonical=="check volume");
++ assert(fromBeams("paus what i am listening to",{"pause what i am listening to"}).canonical=="pause music");
++ assert(fromBeams("paus what i am listening to",{"pause what i am listening to"}).policy==P::Ask);
++ assert(fromBeams("paus what i am listening to",{"pause what i am listening to","do not pause music"}).canonical.empty());
++ assert(fromBeams("set a tymer for two minutes",{"set a timer for ten minutes"}).canonical.empty());
++ assert(fromBeams("plai Africa by Toto",{"play Africa by Toto"}).canonical.empty());
++ assert(fromBeams("update my lo",{"update milo"}).canonical.empty());
++ assert(phoneticIntent("chek the volyum").canonical=="check volume");
++ assert(phoneticIntent("show wye fie status").canonical=="wifi status");
++ assert(phoneticIntent("stahp the light show").canonical=="stop light show");
++ assert(phoneticIntent("stahp the light show").policy==P::Ask);
++ assert(phoneticIntent("don't stahp the light show").canonical.empty());
++ assert(phoneticIntent("pley Africa by Toto").canonical.empty());
++ assert(semantic("pick up where the music left off")=="resume music");
++ assert(semantic("keep this song playing over and over")=="repeat song");
++ assert(semantic("keep this song playing over and over and pause music").empty());
++ std::set<std::string> distinct;
++ for(auto f:command_phrases::fixed)for(auto l:command_phrases::lead)for(auto t:command_phrases::tail){
++  auto s=string(l)+string(f.heard)+string(t);
++  if(exact(s)!=f.canonical){std::fprintf(stderr,"Alias collision: %s => %.*s (wanted %.*s)\n",s.c_str(),int(exact(s).size()),exact(s).data(),int(f.canonical.size()),f.canonical.data());}
++  assert(exact(s)==f.canonical);
++  distinct.insert(s);
++ }
++ std::printf("%zu distinct accepted whole-phrase alias variants; fuzzy, ambiguity and protected text checks passed.\n",distinct.size());
++}
+--- a/tests/host.cpp
++++ b/tests/host.cpp
+@@ -1,4 +1,5 @@
+ #include "inference.hpp"
++#include "matter_bridge.hpp"
+ #include "food_reply.hpp"
+ #include "network.hpp"
+ #include "music.hpp"
+@@ -52,6 +53,77 @@
+ #include "wake121_test.hpp"
+ #include "reminder128.hpp"
+ int main(int argc,char**argv) {
++  if(argc==2&&std::string(argv[1])=="--lookup-probe"){
++    if(const char *path=std::getenv("MILO_PROBE_CATALOG"))songs::dir=string(path)+"/";
++    cfg.bench=false;cfg.online=false;wifi=false;validTime=false;
++    for(std::string line;std::getline(std::cin,line);){
++      state={};clearTimerPrompt();stopQueue();sdOK=true;show::style=show::Style::Off;
++      volume=45;brightness=12;testUrl.clear();
++      const auto tab=line.find('\t');const auto mode=tab==std::string::npos?"":line.substr(0,tab);
++      if(tab!=std::string::npos)line.erase(0,tab+1);
++      if(mode=="playing"){
++        playlist={{"!0Intro.wav","Intro","Unknown artist",100},{"!0Next.wav","Next","Unknown artist",100}};
++        musicHeld=true;
++      }
++      std::string reply=route(line,true);
++      for(char &c:reply)if(c=='\n'||c=='\r'||c=='\t')c=' ';
++      std::cout<<"PROBE\t"<<state.timers.size()<<':'<<state.notes.size()<<':'<<state.memories.size()
++        <<':'<<int(volume.load())<<':'<<int(brightness.load())<<':'<<int(show::style.load())
++        <<':'<<int(musicHeld.load())<<':'<<int(musicPaused.load())<<':'<<playlist.size()
++        <<':'<<trackPos<<':'<<int(repeat)<<':'<<(!testUrl.empty())<<"\t"<<reply<<'\n';
++    }
++    return 0;
++  }
++  if(argc==2&&std::string(argv[1])=="--beam-lookup"){
++    cfg.bench=false;cfg.online=false;wifi=false;validTime=false;sdOK=true;
++    auto reset=[](){state={};clearTimerPrompt();stopQueue();};
++    reset();
++    engines.commandTurn="shwo the currant volume";
++    engines.commandAlternatives={"show the current volume"};
++    const auto levelReply=route("shwo the currant volume",true);
++    assert(levelReply==route("check volume",true));
++    assert(engines.commandTurn.empty() && engines.commandAlternatives.empty());
++    reset();playlist={{"!0Track.wav","Local track","Unknown artist",100}};musicHeld=true;
++    engines.commandTurn="paus what i am listening to";
++    engines.commandAlternatives={"pause what i am listening to"};
++    const auto prompt=route("paus what i am listening to",true);
++    if(prompt.find("Did you mean pause music?")==std::string::npos)std::fprintf(stderr,"Beam route: %s\n",prompt.c_str());
++    assert(prompt.find("Did you mean pause music?")!=std::string::npos && !musicPaused);
++    assert(route("yes",true)=="Paused." && musicPaused);
++    reset();
++    engines.commandTurn="shwo the currant volume";engines.commandAlternatives={"show the current volume"};
++    route("different command",true);
++    assert(engines.commandTurn.empty() && engines.commandAlternatives.empty());
++    puts("Final ASR alternatives: route recovery, explicit confirmation, and same-turn lifetime passed.");return 0;
++  }
++  if(argc==2&&std::string(argv[1])=="--command-lookup"){
++    cfg.bench=false;cfg.online=false;wifi=false;validTime=false;sdOK=false;
++    state={};clearTimerPrompt();stopQueue();
++    const auto exact=route("play music",true);
++    assert(!exact.empty());
++    clearTimerPrompt();
++    assert(route("Playing music",true)==exact);
++    clearTimerPrompt();
++    assert(route("could you please playing some music right now",true)==exact);
++    clearTimerPrompt();
++    assert(route("would you shwo my remidners for me",true)==route("list reminders",true));
++    clearTimerPrompt();
++    const auto blocked=route("don't start playing music",true);
++    assert(!musicHeld && blocked!=exact);
++    assert(state.timers.empty());
++    clearTimerPrompt();
++    const auto missing=route("set a timer",true);
++    assert(state.timers.empty() && !missing.empty());
++    clearTimerPrompt();
++    route("set a tiner for sevin minit",true);
++    assert(state.timers.empty());
++    route("no",true);assert(state.timers.empty());
++    clearTimerPrompt();
++    route("begin a countdown of fourteen seconds",true);
++    assert(state.timers.size()==1 && state.timers[0].total==14000);
++    puts("Production command route: exact aliases, fuzzy reminders, and no accidental playback passed.");return 0;
++  }
++
+   if(argc==2&&std::string(argv[1])=="--apps13125"){
+     sdOK=true; cfg.online=false;wifi=false;validTime=false;cfg.bench=false;
+     startSkills();assert(skillCount()==5);
+--- a/tests/levels.cpp
++++ b/tests/levels.cpp
+@@ -19,7 +19,7 @@
+   assert(parse("volume up").value==5);
+   assert(parse("lower the volume by twenty").value==-20);
+   assert(parse("what is my volume").kind==Report);
+-  for(auto q:{"don't set the volume to fifty","volume fifty or sixty","volume one hundred and five","set volume to 150 percent","volume per","set the volume to -10","volume 5 per","set volume to one hundred fifty","volume to forty 50%","what is twenty percent of fifty","brightness 12 percent","volume to 50 percent on kitchen","is the volume fifty percent","timer for fifty minutes","play volume fifty","remember my volume is 30 percent","volume to 3.5","volume fifty and brightness ten","volume to 45 degrees","volume 50%%","what is the volume of a 50 meter cube","no volume 70","volume 40 percent minus ten","reduce volume by 240","volume 2..0"}){
++  for(auto q:{"set volume to the usual blue one","volume to a random green two","don't set the volume to fifty","volume fifty or sixty","volume one hundred and five","set volume to 150 percent","volume per","set the volume to -10","volume 5 per","set volume to one hundred fifty","volume to forty 50%","what is twenty percent of fifty","brightness 12 percent","volume to 50 percent on kitchen","is the volume fifty percent","timer for fifty minutes","play volume fifty","remember my volume is 30 percent","volume to 3.5","volume fifty and brightness ten","volume to 45 degrees","volume 50%%","what is the volume of a 50 meter cube","no volume 70","volume 40 percent minus ten","reduce volume by 240","volume 2..0"}){
+     const auto r=parse(clean(q));
+     if(r.kind==Absolute||r.kind==Delta)std::printf("unexpected %s\n",q);
+     assert(r.kind!=Absolute&&r.kind!=Delta);
+--- a/tests/prepare.py
++++ b/tests/prepare.py
+@@ -11,6 +11,7 @@
+ #include <cstdint>
+ #define ESP_LOGE(...) ((void)0)
+ #define ESP_LOGI(...) ((void)0)
++#define ESP_LOGW(...) ((void)0)
+ inline uint32_t testMillis=10000;
+ inline uint32_t esp_random(){return rand();}
+ inline int64_t esp_timer_get_time(){return int64_t(testMillis)*1000;}
+@@ -30,6 +31,9 @@
+ inline int nvs_set_blob(int,const char*,void*,size_t){return 0;}
+ inline void esp_fill_random(void*p,size_t n){auto b=(unsigned char*)p;while(n--)*b++=uint8_t(rand());}
+ inline std::vector<std::vector<unsigned char>> wire;
++#define CONFIG_ESP_WIFI_ESPNOW_MAX_ENCRYPT_NUM 16
++inline bool esp_now_is_peer_exist(const uint8_t*){return true;}
++inline int esp_now_del_peer(const uint8_t*){return 0;}
+ inline int esp_now_send(const uint8_t*,const uint8_t*p,size_t n){wire.emplace_back(p,p+n);return 0;}
+ ''').replace('#include "nvs.h"','')
+ s=replace(s,'static void inbox(','static bool save()', '')
